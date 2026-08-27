@@ -717,18 +717,4 @@ export const MilitaryDashboard: React.FC = () => {
     </div>
   );
 };
-0 cursor-not-allowed'
-                    }`}
-                  >
-                    Contratar
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-};
 
