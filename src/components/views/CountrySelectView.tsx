@@ -15,7 +15,9 @@ import {
   ShieldAlert,
   TrendingDown,
   Compass,
-  Target
+  Target,
+  Sparkles,
+  Zap
 } from 'lucide-react';
 import { formatCurrency, formatPopulation } from '../../utils/formatters';
 import { Flag } from '../common/Flag';
@@ -73,32 +75,37 @@ export const CountrySelectView: React.FC = () => {
     }
   };
 
+  const handleStartGame = () => {
+    soundManager.playTurnAdvance();
+    startGame(selectedCountry.id, selectedScenarioId, selectedDifficulty);
+  };
+
   return (
-    <div className="min-h-screen bg-[#090d14] text-slate-100 flex flex-col justify-between p-4 md:p-6 bg-grid-pattern selection:bg-blue-600 selection:text-white">
+    <div className="min-h-screen bg-[#090d14] text-slate-100 flex flex-col justify-between p-3 sm:p-5 md:p-6 bg-grid-pattern selection:bg-blue-600 selection:text-white">
       {/* Header do Menu Principal */}
       <div className="max-w-7xl mx-auto w-full text-center space-y-2 mb-4">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#161b22] border border-[#30363d] text-slate-300 text-xs font-mono tracking-wider uppercase shadow-md">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#121824] border border-[#232f42] text-slate-300 text-xs font-mono tracking-wider uppercase shadow-md">
           <Shield className="w-3.5 h-3.5 text-blue-400" />
           <span>SIMULADOR GEOPOLÍTICO SOBERANO • 2026</span>
         </div>
-        <h1 className="text-2xl md:text-4xl font-black text-white font-sans tracking-tight">
-          REALPOLITIK: WORLD ORDER 2026
+        <h1 className="text-2xl sm:text-3xl md:text-5xl font-black text-white font-sans tracking-tight">
+          PAX NULLA
         </h1>
-        <p className="text-xs md:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
-          Assuma o comando supremo de uma nação. Conduza macroeconomia, diplomacia, guerras no front, mercados globais de commodities e enfrente crises geopolíticas.
+        <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
+          No peace to keep, only one to forge. Assuma o comando supremo de uma nação, conduza macroeconomia, diplomacia, guerras no front, mercados globais de commodities e enfrente crises geopolíticas.
         </p>
       </div>
 
       {/* 1. SELETOR DE CENÁRIO E DIFICULDADE */}
-      <div className="max-w-7xl mx-auto w-full mb-5 bg-[#161b22] p-4 rounded-2xl border border-[#30363d] shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-3 border-b border-[#30363d] pb-2.5">
+      <div className="max-w-7xl mx-auto w-full mb-5 bg-[#121824] p-4 sm:p-5 rounded-2xl border border-[#232f42] shadow-lg">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5 border-b border-[#232f42] pb-3">
           <div className="flex items-center gap-2">
-            <Compass className="w-4 h-4 text-blue-400" />
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-200">Escolha o Cenário Geopolítico</span>
+            <Compass className="w-4 h-4 text-cyan-400" />
+            <span className="text-xs font-bold uppercase tracking-wider text-white">Escolha o Cenário Geopolítico</span>
           </div>
 
           {/* Seletor de Dificuldade */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[11px] text-slate-400 font-semibold mr-1">Dificuldade:</span>
             {(['Normal', 'Realista', 'Crise Global'] as const).map(diff => (
               <button
@@ -107,14 +114,14 @@ export const CountrySelectView: React.FC = () => {
                   soundManager.playClick();
                   setSelectedDifficulty(diff);
                 }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition border ${
+                className={`px-3 py-1 rounded-xl text-xs font-mono font-bold transition border cursor-pointer ${
                   selectedDifficulty === diff
                     ? diff === 'Crise Global'
-                      ? 'bg-rose-950 text-rose-300 border-rose-500 shadow-sm'
+                      ? 'bg-rose-950 text-rose-300 border-rose-500 shadow-sm shadow-rose-950/60'
                       : diff === 'Realista'
-                      ? 'bg-amber-950 text-amber-300 border-amber-500 shadow-sm'
-                      : 'bg-blue-600 text-white border-blue-400 shadow-sm'
-                    : 'bg-[#0d1117] text-slate-400 border-[#30363d] hover:bg-[#21262d]'
+                      ? 'bg-amber-950 text-amber-300 border-amber-500 shadow-sm shadow-amber-950/60'
+                      : 'bg-blue-600 text-white border-blue-400 shadow-sm shadow-blue-950/60'
+                    : 'bg-[#0d131f] text-slate-400 border-[#232f42] hover:bg-[#182233]'
                 }`}
               >
                 {diff}
@@ -124,7 +131,7 @@ export const CountrySelectView: React.FC = () => {
         </div>
 
         {/* Cards dos Cenários */}
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
           {SCENARIOS_CATALOG.map(sc => {
             const isSelected = selectedScenarioId === sc.id;
             const Icon = SCENARIO_ICONS[sc.iconName] || Globe2;
@@ -133,18 +140,18 @@ export const CountrySelectView: React.FC = () => {
               <button
                 key={sc.id}
                 onClick={() => handleSelectScenario(sc.id)}
-                className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all ${
+                className={`p-3.5 rounded-xl border text-left flex flex-col justify-between transition-all duration-150 cursor-pointer ${
                   isSelected
-                    ? 'bg-[#21262d] border-blue-500 shadow-md ring-1 ring-blue-500'
-                    : 'bg-[#0d1117] border-[#30363d] hover:border-slate-500 hover:bg-[#161b22]'
+                    ? 'bg-[#182233] border-blue-500 shadow-lg shadow-blue-950/40 ring-1 ring-blue-500/60'
+                    : 'bg-[#0d131f] border-[#232f42] hover:border-slate-500 hover:bg-[#151e2e]'
                 }`}
               >
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <div className={`p-1.5 rounded-lg ${isSelected ? 'bg-blue-600 text-white' : 'bg-[#161b22] text-slate-400'}`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className={`p-1.5 rounded-lg border ${isSelected ? 'bg-blue-600 border-blue-400 text-white' : 'bg-[#121824] border-[#232f42] text-slate-400'}`}>
                       <Icon className="w-4 h-4" />
                     </div>
-                    <span className="text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold bg-[#21262d] text-slate-300">
+                    <span className="text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold bg-[#121824] text-slate-300 border border-[#232f42]">
                       {sc.difficulty}
                     </span>
                   </div>
@@ -152,9 +159,9 @@ export const CountrySelectView: React.FC = () => {
                   <p className="text-[10px] text-slate-400 leading-tight mt-1 line-clamp-2">{sc.tagline}</p>
                 </div>
 
-                <div className="mt-2.5 pt-2 border-t border-[#21262d] flex items-center justify-between text-[9px] text-slate-400">
+                <div className="mt-3 pt-2 border-t border-[#232f42] flex items-center justify-between text-[9px] text-slate-400">
                   <span>Recomendados:</span>
-                  <span className="font-mono text-blue-300">{sc.recommendedCountries.slice(0, 3).join(', ')}</span>
+                  <span className="font-mono text-cyan-300 font-semibold">{sc.recommendedCountries.slice(0, 3).join(', ')}</span>
                 </div>
               </button>
             );
@@ -162,13 +169,13 @@ export const CountrySelectView: React.FC = () => {
         </div>
 
         {/* Resumo do Cenário Ativo */}
-        <div className="mt-3.5 p-3 rounded-xl bg-[#0d1117] border border-[#21262d] flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="mt-4 p-3.5 rounded-xl bg-[#0d131f] border border-[#232f42] flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="space-y-0.5 max-w-3xl">
-            <span className="font-bold text-slate-200 block text-xs">{currentScenario.name}: {currentScenario.tagline}</span>
+            <span className="font-bold text-white block text-xs">{currentScenario.name}: {currentScenario.tagline}</span>
             <p className="text-slate-400 text-[11px] leading-relaxed">{currentScenario.lore}</p>
           </div>
           {currentScenario.specialVictoryCondition && (
-            <div className="bg-[#161b22] px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-300 text-[10px] font-mono flex items-center gap-1.5">
+            <div className="bg-[#121824] px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-300 text-[10px] font-mono flex items-center gap-1.5 shrink-0">
               <Target className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               <span>{currentScenario.specialVictoryCondition}</span>
             </div>
@@ -177,11 +184,11 @@ export const CountrySelectView: React.FC = () => {
       </div>
 
       {/* 2. GRID PRINCIPAL: SELEÇÃO DE PAÍS E DOSSIÊ */}
-      <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-start flex-1">
+      <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch flex-1">
         {/* Painel Esquerdo: Busca, Filtros e Lista de Países (7 Colunas) */}
-        <div className="lg:col-span-7 bg-[#161b22] border border-[#30363d] rounded-2xl p-4 shadow-xl flex flex-col h-[520px]">
+        <div className="lg:col-span-7 bg-[#121824] border border-[#232f42] rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col min-h-[460px] lg:min-h-[500px]">
           {/* Barra de Busca e Filtros */}
-          <div className="space-y-2.5 mb-3">
+          <div className="space-y-2.5 mb-3.5">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -189,7 +196,7 @@ export const CountrySelectView: React.FC = () => {
                 placeholder="Buscar país por nome ou código (ex: Brasil, USA, China, Japão)..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="w-full bg-[#0d1117] border border-[#30363d] rounded-xl pl-10 pr-4 py-2 text-xs text-slate-200 placeholder-slate-400 focus:outline-none focus:border-blue-500 transition"
+                className="w-full bg-[#0d131f] border border-[#232f42] rounded-xl pl-10 pr-4 py-2 text-xs text-slate-200 placeholder-slate-400 focus:outline-none focus:border-blue-500 transition"
               />
             </div>
 
@@ -201,10 +208,10 @@ export const CountrySelectView: React.FC = () => {
                     soundManager.playClick();
                     setFilterContinent(c.id);
                   }}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     filterContinent === c.id
                       ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-400 bg-[#21262d] hover:bg-[#30363d] border border-[#30363d]'
+                      : 'text-slate-400 bg-[#0d131f] hover:bg-[#182233] border border-[#232f42]'
                   }`}
                 >
                   {c.label}
@@ -214,7 +221,7 @@ export const CountrySelectView: React.FC = () => {
           </div>
 
           {/* Lista Rolável de Países */}
-          <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar max-h-[380px] lg:max-h-none">
             {filtered.map(c => {
               const isSelected = selectedId === c.id;
               const isRecommended = currentScenario.recommendedCountries.includes(c.id);
@@ -223,20 +230,20 @@ export const CountrySelectView: React.FC = () => {
                 <button
                   key={c.id}
                   onClick={() => handleSelectCountry(c.id)}
-                  className={`w-full text-left p-2.5 rounded-xl border flex items-center justify-between transition-all ${
+                  className={`w-full text-left p-2.5 rounded-xl border flex items-center justify-between transition-all duration-150 cursor-pointer ${
                     isSelected
-                      ? 'bg-[#21262d] border-blue-500 text-white shadow-md ring-1 ring-blue-500/50'
-                      : 'bg-[#0d1117] border-[#30363d] text-slate-300 hover:border-slate-500 hover:bg-[#161b22]'
+                      ? 'bg-[#182233] border-blue-500 text-white shadow-md ring-1 ring-blue-500/50'
+                      : 'bg-[#0d131f] border-[#232f42] text-slate-300 hover:border-slate-500 hover:bg-[#141b29]'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <Flag countryId={c.id} countryName={c.name} size="md" className="shadow-sm" />
+                    <Flag countryId={c.id} countryName={c.name} size="md" className="shadow-sm shrink-0" />
                     <div>
                       <div className="font-bold text-xs flex items-center gap-1.5">
                         <span>{c.name}</span>
                         <span className="text-[10px] font-mono text-slate-400">({c.id})</span>
                         {isRecommended && (
-                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-500/30 font-mono">
+                          <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-amber-950/80 text-amber-300 border border-amber-500/40 font-mono font-bold">
                             Destaque
                           </span>
                         )}
@@ -247,12 +254,12 @@ export const CountrySelectView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="text-right flex items-center gap-3">
+                  <div className="text-right flex items-center gap-3 shrink-0">
                     <div>
-                      <div className="text-xs font-mono font-bold text-emerald-400">
+                      <div className="text-xs font-mono font-bold text-emerald-400 tabular-nums">
                         {formatCurrency(c.gdp)}
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-slate-400 tabular-nums">
                         Pop: {formatPopulation(c.population)}
                       </div>
                     </div>
@@ -266,20 +273,20 @@ export const CountrySelectView: React.FC = () => {
 
         {/* Painel Direito: Dossiê e Lançamento do País Selecionado (5 Colunas) */}
         {selectedCountry && (
-          <div className="lg:col-span-5 bg-[#161b22] border border-[#30363d] rounded-2xl p-4 md:p-5 shadow-xl flex flex-col justify-between h-[520px]">
+          <div className="lg:col-span-5 bg-[#121824] border border-[#232f42] rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col justify-between min-h-[460px] lg:min-h-[500px]">
             <div>
               {/* Cabeçalho do Dossiê */}
-              <div className="flex items-center gap-3.5 pb-3 border-b border-[#30363d]">
-                <Flag countryId={selectedCountry.id} countryName={selectedCountry.name} size="xl" className="shadow-lg" />
-                <div>
-                  <h2 className="text-lg font-bold text-white font-sans">{selectedCountry.name}</h2>
-                  <p className="text-xs text-slate-400">{selectedCountry.formalName}</p>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#21262d] text-slate-200 border border-[#30363d] font-mono font-semibold">
+              <div className="flex items-center gap-3.5 pb-3.5 border-b border-[#232f42]">
+                <Flag countryId={selectedCountry.id} countryName={selectedCountry.name} size="xl" className="shadow-lg shrink-0" />
+                <div className="min-w-0">
+                  <h2 className="text-lg font-bold text-white font-sans truncate">{selectedCountry.name}</h2>
+                  <p className="text-xs text-slate-400 truncate">{selectedCountry.formalName}</p>
+                  <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-[#0d131f] text-slate-200 border border-[#232f42] font-mono font-semibold">
                       {selectedCountry.regimeType}
                     </span>
                     {selectedCountry.armedForces?.nuclearWarheads > 0 && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-500/40 font-semibold flex items-center gap-1">
+                      <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-950/80 text-amber-300 border border-amber-500/40 font-semibold flex items-center gap-1">
                         <Radiation className="w-3 h-3 text-amber-400" /> Potência Nuclear
                       </span>
                     )}
@@ -288,57 +295,57 @@ export const CountrySelectView: React.FC = () => {
               </div>
 
               {/* Informações Estatísticas do País */}
-              <div className="grid grid-cols-2 gap-2.5 my-3">
-                <div className="bg-[#0d1117] p-2.5 rounded-xl border border-[#30363d]">
+              <div className="grid grid-cols-2 gap-2.5 my-3.5">
+                <div className="bg-[#0d131f] p-3 rounded-xl border border-[#232f42]">
                   <div className="text-[10px] text-slate-400 uppercase font-semibold flex items-center gap-1">
-                    <DollarSign className="w-3 h-3 text-emerald-400" /> PIB Nominal
+                    <DollarSign className="w-3 h-3 text-emerald-400 shrink-0" /> PIB Nominal
                   </div>
-                  <div className="text-sm font-mono font-bold text-white mt-0.5">
+                  <div className="text-sm font-mono font-bold text-white mt-1 tabular-nums">
                     {formatCurrency(selectedCountry.gdp)}
                   </div>
-                  <div className="text-[10px] text-emerald-400">Crescimento: +{selectedCountry.gdpGrowth}%</div>
+                  <div className="text-[10px] text-emerald-400 font-semibold mt-0.5">Crescimento: +{selectedCountry.gdpGrowth}%</div>
                 </div>
 
-                <div className="bg-[#0d1117] p-2.5 rounded-xl border border-[#30363d]">
+                <div className="bg-[#0d131f] p-3 rounded-xl border border-[#232f42]">
                   <div className="text-[10px] text-slate-400 uppercase font-semibold flex items-center gap-1">
-                    <Users className="w-3 h-3 text-blue-400" /> População
+                    <Users className="w-3 h-3 text-blue-400 shrink-0" /> População
                   </div>
-                  <div className="text-sm font-mono font-bold text-white mt-0.5">
+                  <div className="text-sm font-mono font-bold text-white mt-1 tabular-nums">
                     {formatPopulation(selectedCountry.population)}
                   </div>
-                  <div className="text-[10px] text-slate-400">IDH: {selectedCountry.hdi}</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">IDH: {selectedCountry.hdi}</div>
                 </div>
 
-                <div className="bg-[#0d1117] p-2.5 rounded-xl border border-[#30363d]">
+                <div className="bg-[#0d131f] p-3 rounded-xl border border-[#232f42]">
                   <div className="text-[10px] text-slate-400 uppercase font-semibold flex items-center gap-1">
-                    <Swords className="w-3 h-3 text-rose-400" /> Forças Ativas
+                    <Swords className="w-3 h-3 text-rose-400 shrink-0" /> Forças Ativas
                   </div>
-                  <div className="text-xs font-mono font-bold text-white mt-0.5">
+                  <div className="text-sm font-mono font-bold text-white mt-1 tabular-nums">
                     {selectedCountry.armedForces?.activePersonnel?.toLocaleString()}
                   </div>
-                  <div className="text-[10px] text-slate-400">{selectedCountry.armedForces?.armyDivisions} Divisões</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">{selectedCountry.armedForces?.armyDivisions} Divisões</div>
                 </div>
 
-                <div className="bg-[#0d1117] p-2.5 rounded-xl border border-[#30363d]">
+                <div className="bg-[#0d131f] p-3 rounded-xl border border-[#232f42]">
                   <div className="text-[10px] text-slate-400 uppercase font-semibold flex items-center gap-1">
-                    <Shield className="w-3 h-3 text-indigo-400" /> Estabilidade
+                    <Shield className="w-3 h-3 text-indigo-400 shrink-0" /> Estabilidade
                   </div>
-                  <div className="text-xs font-mono font-bold text-blue-300 mt-0.5">
+                  <div className="text-sm font-mono font-bold text-blue-300 mt-1 tabular-nums">
                     {selectedCountry.stability}%
                   </div>
-                  <div className="text-[10px] text-slate-400">Aprovação: {selectedCountry.approvalRating}%</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">Aprovação: {selectedCountry.approvalRating}%</div>
                 </div>
               </div>
 
               {/* Alianças Ativas */}
-              <div className="bg-[#0d1117] p-3 rounded-xl border border-[#30363d] text-xs">
-                <div className="text-[10px] text-slate-400 uppercase font-semibold mb-1 flex items-center gap-1">
-                  <Globe2 className="w-3 h-3 text-blue-400" /> Alianças & Blocos
+              <div className="bg-[#0d131f] p-3 rounded-xl border border-[#232f42] text-xs">
+                <div className="text-[10px] text-slate-400 uppercase font-semibold mb-1.5 flex items-center gap-1">
+                  <Globe2 className="w-3 h-3 text-cyan-400 shrink-0" /> Alianças & Blocos
                 </div>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1.5">
                   {selectedCountry.alliances && selectedCountry.alliances.length > 0 ? (
                     selectedCountry.alliances.map(a => (
-                      <span key={a} className="px-2 py-0.5 rounded-md bg-[#21262d] text-slate-200 border border-[#30363d] text-[10px] font-bold font-mono">
+                      <span key={a} className="px-2 py-0.5 rounded-md bg-[#182233] text-slate-200 border border-[#232f42] text-[10px] font-bold font-mono">
                         {a}
                       </span>
                     ))
@@ -351,20 +358,21 @@ export const CountrySelectView: React.FC = () => {
 
             {/* Botão de Início de Partida */}
             <button
-              onClick={() => startGame(selectedCountry.id, selectedScenarioId, selectedDifficulty)}
-              className="w-full mt-3 py-3 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider shadow-lg hover:shadow-blue-600/25 border border-blue-400/30 flex items-center justify-center gap-2 transition-all active:scale-95"
+              onClick={handleStartGame}
+              className="w-full mt-4 py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-blue-950/60 border border-blue-400/40 flex items-center justify-center gap-2.5 transition-all duration-150 active:scale-95 cursor-pointer"
             >
-              <Play className="w-4 h-4 fill-current" />
-              <span>ASSUMIR LIDERANÇA DE {selectedCountry.name.toUpperCase()} ({selectedDifficulty.toUpperCase()})</span>
+              <Play className="w-4 h-4 fill-current shrink-0" />
+              <span className="truncate">ASSUMIR LIDERANÇA DE {selectedCountry.name.toUpperCase()} ({selectedDifficulty.toUpperCase()})</span>
             </button>
           </div>
         )}
       </div>
 
       {/* Footer */}
-      <div className="text-center text-xs text-slate-500 font-mono mt-4">
-        Realpolitik: World Order 2026 • Motor Geopolítico, Macroeconômico e Militar Soberano
+      <div className="text-center text-xs text-slate-400 font-mono mt-4">
+        Pax Nulla • Motor Geopolítico, Macroeconômico e Militar Soberano
       </div>
     </div>
   );
 };
+

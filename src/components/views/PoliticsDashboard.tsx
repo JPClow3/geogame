@@ -5,7 +5,10 @@ import {
   Users, 
   Scale, 
   CheckCircle2, 
-  AlertCircle 
+  AlertCircle,
+  ShieldAlert,
+  Landmark,
+  Ban
 } from 'lucide-react';
 import { soundManager } from '../../utils/audio';
 
@@ -39,6 +42,13 @@ export const PoliticsDashboard: React.FC = () => {
     { id: 'Governança', label: 'Governança' },
   ];
 
+  const regimeBadgeColor = 
+    player.regimeType === 'Democracia' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
+    player.regimeType === 'Semi-Democracia' ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' :
+    player.regimeType === 'Junta Militar' ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' :
+    player.regimeType === 'Autocracia' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
+    'bg-purple-500/20 text-purple-300 border-purple-500/40';
+
   return (
     <div className="p-5 space-y-6 overflow-y-auto max-h-[calc(100vh-80px)] custom-scrollbar">
       {/* 1. Header do Gabinete de Governança */}
@@ -48,8 +58,12 @@ export const PoliticsDashboard: React.FC = () => {
             <ScrollText className="w-4 h-4 text-blue-400" />
             PODER EXECUTIVO • LEGISLAÇÃO & COALIZÕES POLÍTICAS
           </div>
-          <h2 className="text-xl font-bold text-white mt-1">
+          <h2 className="text-xl font-bold text-white mt-1 flex items-center gap-2.5">
             Gabinete de Governança, Decretos & Reformas
+            <span className={`text-xs font-mono font-bold px-2.5 py-0.5 rounded-full border ${regimeBadgeColor} flex items-center gap-1`}>
+              <Landmark className="w-3 h-3" />
+              {player.regimeType}
+            </span>
           </h2>
           <p className="text-xs text-slate-400">
             Promulgue decretos nacionais, aprove reformas estruturantes e equilibre o apoio das facções de poder.
@@ -61,6 +75,12 @@ export const PoliticsDashboard: React.FC = () => {
             <div className="text-[10px] text-slate-400 uppercase font-semibold">Aprovação Geral</div>
             <div className="text-base font-mono font-bold text-indigo-300">{player.approvalRating}%</div>
           </div>
+          <div className="bg-[#0d1117] px-3.5 py-2 rounded-xl border border-[#30363d] text-right">
+            <div className="text-[10px] text-slate-400 uppercase font-semibold">Estabilidade</div>
+            <div className={`text-base font-mono font-bold ${player.stability >= 60 ? 'text-emerald-300' : player.stability >= 30 ? 'text-amber-300' : 'text-rose-400'}`}>
+              {player.stability}%
+            </div>
+          </div>
           {typeof player.electionInMonths === 'number' && (
             <div className="bg-[#0d1117] px-3.5 py-2 rounded-xl border border-[#30363d] text-right">
               <div className="text-[10px] text-slate-400 uppercase font-semibold">Eleições Gerais Em</div>
@@ -69,6 +89,51 @@ export const PoliticsDashboard: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Alerta de Eleições Próximas */}
+      {typeof player.electionInMonths === 'number' && player.electionInMonths <= 12 && (
+        <div className={`p-4 rounded-xl border flex items-center justify-between gap-3 shadow-md ${
+          player.electionInMonths <= 3 && player.approvalRating < 50
+            ? 'bg-rose-950/40 border-rose-500/50 text-rose-200 animate-pulse'
+            : player.electionInMonths <= 6
+              ? 'bg-amber-950/40 border-amber-500/50 text-amber-200'
+              : 'bg-blue-950/40 border-blue-500/40 text-blue-200'
+        }`}>
+          <div className="flex items-center gap-3">
+            <div className={`p-2.5 rounded-xl border ${
+              player.approvalRating < 50 ? 'bg-rose-900/60 border-rose-500/40 text-rose-300' : 'bg-blue-900/60 border-blue-500/40 text-blue-300'
+            }`}>
+              <Landmark className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="font-bold text-xs flex items-center gap-2">
+                <span>CONTAGEM REGRESSIVA: ELEIÇÕES GERAIS EM {player.electionInMonths} {player.electionInMonths === 1 ? 'MÊS' : 'MESES'}</span>
+                <span className="font-mono text-[10px] px-2 py-0.2 rounded bg-black/40 border border-current">
+                  Aprovação Atual: {player.approvalRating}%
+                </span>
+              </div>
+              <p className="text-[11px] opacity-90 mt-0.5">
+                {player.approvalRating >= 50
+                  ? `Seu governo possui aprovação majoritária (${player.approvalRating}%). A tendência eleitoral aponta para uma reeleição confortável caso a estabilidade e a economia permaneçam firmes.`
+                  : `ATENÇÃO: Sua aprovação popular está abaixo de 50% (${player.approvalRating}%). Há alto risco de derrota eleitoral e perda do mandato presidencial se não promulgar medidas de alívio social.`}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Alerta de Instabilidade / Risco de Golpe */}
+      {player.stability <= 30 && (
+        <div className="p-4 rounded-xl bg-rose-950/60 border border-rose-500/60 text-rose-200 flex items-center gap-3 shadow-md animate-pulse">
+          <ShieldAlert className="w-6 h-6 text-rose-400 shrink-0" />
+          <div>
+            <h4 className="font-bold text-xs uppercase">Alerta de Segurança Constitucional (Estabilidade: {player.stability}%)</h4>
+            <p className="text-[11px] opacity-90 mt-0.5">
+              A estabilidade do país está em zona de colapso. Riscos imediatos de greve geral, convulsão civil ou intervenção militar (Coup d'État). Revogue leis impopulares ou amplie investimentos sociais.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Feedback Toast */}
       {feedback && (
@@ -79,6 +144,7 @@ export const PoliticsDashboard: React.FC = () => {
           <span>{feedback.message}</span>
         </div>
       )}
+
 
       {/* 2. Facções Nacionais de Poder */}
       <div className="bg-[#161b22] p-5 rounded-2xl border border-[#30363d] shadow-sm">
@@ -105,8 +171,9 @@ export const PoliticsDashboard: React.FC = () => {
                   <p className="text-[10px] text-slate-400 leading-tight">{f.description}</p>
                 </div>
 
-                <div className="mt-2 pt-2 border-t border-[#21262d] text-[10px] text-slate-400 text-right font-mono">
-                  Peso de Influência: <strong className="text-slate-300">{f.influence}%</strong>
+                <div className="mt-2 pt-2 border-t border-[#21262d] flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                  <span>Peso no Governo:</span>
+                  <strong className="text-indigo-300">{f.influence}%</strong>
                 </div>
               </div>
             );
@@ -160,6 +227,14 @@ export const PoliticsDashboard: React.FC = () => {
           {filteredPolicies.map(policy => {
             const isEnacted = player.activePolicies.includes(policy.id);
 
+            // Incompatibilidade
+            const activeIncompatibleId = (policy.incompatibleWith || []).find(incId => player.activePolicies.includes(incId));
+            const activeIncompatiblePolicy = activeIncompatibleId ? state.policies.find(p => p.id === activeIncompatibleId) : undefined;
+
+            // Requisito de estabilidade
+            const hasStabilityRequirement = typeof policy.requiredStability === 'number';
+            const meetsStability = !hasStabilityRequirement || player.stability >= policy.requiredStability!;
+
             return (
               <div
                 key={policy.id}
@@ -171,7 +246,9 @@ export const PoliticsDashboard: React.FC = () => {
               >
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-bold text-xs text-white">{policy.name}</span>
+                    <span className="font-bold text-xs text-white flex items-center gap-1.5">
+                      {policy.name}
+                    </span>
                     <span className="text-[10px] px-2 py-0.5 rounded bg-[#21262d] text-slate-300 font-mono">
                       {policy.category}
                     </span>
@@ -181,9 +258,30 @@ export const PoliticsDashboard: React.FC = () => {
                     {policy.description}
                   </p>
 
-                  <p className="text-[10px] text-slate-400 italic mb-3">
+                  <p className="text-[10px] text-slate-400 italic mb-2.5">
                     "{policy.lore}"
                   </p>
+
+                  {/* Requisitos e Incompatibilidades */}
+                  <div className="flex flex-wrap gap-1.5 mb-2.5">
+                    {hasStabilityRequirement && (
+                      <span className={`text-[9px] px-2 py-0.5 rounded-full font-mono flex items-center gap-1 border ${
+                        meetsStability 
+                          ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/30' 
+                          : 'bg-rose-950/60 text-rose-300 border-rose-500/40 font-bold'
+                      }`}>
+                        <ShieldAlert className="w-2.5 h-2.5" />
+                        Estabilidade mín: {policy.requiredStability}%
+                      </span>
+                    )}
+
+                    {activeIncompatiblePolicy && !isEnacted && (
+                      <span className="text-[9px] px-2 py-0.5 rounded-full font-mono flex items-center gap-1 border bg-amber-950/60 text-amber-300 border-amber-500/40 font-bold">
+                        <Ban className="w-2.5 h-2.5" />
+                        Conflito: {activeIncompatiblePolicy.name}
+                      </span>
+                    )}
+                  </div>
 
                   {/* Efeitos previstos */}
                   <div className="bg-[#161b22] p-2 rounded-lg border border-[#30363d] text-[10px] text-slate-300 space-y-0.5 mb-3 font-mono">
@@ -202,6 +300,16 @@ export const PoliticsDashboard: React.FC = () => {
                         Corrupção: {policy.effects.corruptionDelta > 0 ? `+${policy.effects.corruptionDelta}` : policy.effects.corruptionDelta} pts
                       </div>
                     )}
+                    {policy.effects.pressFreedomDelta && (
+                      <div className="text-cyan-300">
+                        Imprensa: {policy.effects.pressFreedomDelta > 0 ? `+${policy.effects.pressFreedomDelta}` : policy.effects.pressFreedomDelta} pts
+                      </div>
+                    )}
+                    {policy.effects.civilLibertiesDelta && (
+                      <div className="text-purple-300">
+                        Libertades Civis: {policy.effects.civilLibertiesDelta > 0 ? `+${policy.effects.civilLibertiesDelta}` : policy.effects.civilLibertiesDelta} pts
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -215,7 +323,9 @@ export const PoliticsDashboard: React.FC = () => {
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase transition ${
                       isEnacted
                         ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-500/40'
-                        : 'bg-blue-600 hover:bg-blue-500 text-white shadow-sm active:scale-95'
+                        : (!meetsStability || activeIncompatiblePolicy)
+                          ? 'bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700'
+                          : 'bg-blue-600 hover:bg-blue-500 text-white shadow-sm active:scale-95'
                     }`}
                   >
                     {isEnacted ? 'Revogar Lei' : 'Promulgar'}
@@ -229,3 +339,4 @@ export const PoliticsDashboard: React.FC = () => {
     </div>
   );
 };
+

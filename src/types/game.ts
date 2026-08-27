@@ -1,5 +1,5 @@
 import { Country } from './country';
-import { Alliance, UNResolution } from './diplomacy';
+import { Alliance, BilateralRelation, DiplomaticLogEntry, UNResolution } from './diplomacy';
 import { GameEvent, NewsFeedItem } from './events';
 import { Policy } from './politics';
 import { TradeState } from './trade';
@@ -41,14 +41,30 @@ export interface TurnHistoryPoint {
   militaryPower: number;
 }
 
+export interface BattleLosses {
+  personnel: number;
+  divisions: number;
+  airWings: number;
+  navalFleets?: number;
+  submarines?: number;
+  aircraftCarriers?: number;
+}
+
+export interface TheaterOutcomes {
+  airSuperiority: 'attacker' | 'defender' | 'contested';
+  navalSuperiority: 'attacker' | 'defender' | 'none' | 'inapplicable';
+  landOutcome: 'attacker_advance' | 'defender_repelled' | 'stalemate';
+}
+
 export interface BattleReport {
   id: string;
   dateLabel: string;
   attackerId: string;
   defenderId: string;
   attackerWon: boolean;
-  attackerLosses: { personnel: number; divisions: number; airWings: number };
-  defenderLosses: { personnel: number; divisions: number; airWings: number };
+  attackerLosses: BattleLosses;
+  defenderLosses: BattleLosses;
+  theaterOutcomes?: TheaterOutcomes;
   territoryShiftPercent: number;
   report: string;
 }
@@ -68,9 +84,27 @@ export interface TurnDebrief {
   approvalChange: number;
   keyEvents: string[];
   diplomaticUpdates: string[];
+  procurementDeliveries?: string[];
+  nuclearAlerts?: string[];
   commodityAlerts?: string[];
   chokepointEvents?: string[];
   recentBattles?: BattleReport[];
+}
+
+export type AlertSeverity = 'critical' | 'warning' | 'info';
+export type AlertCategory = 'election' | 'economy' | 'resource' | 'military' | 'stability' | 'diplomacy';
+
+export interface GameAlert {
+  id: string;
+  title: string;
+  message: string;
+  severity: AlertSeverity;
+  category: AlertCategory;
+  deadlineInMonths?: number;
+  metricValue?: number;
+  metricTarget?: number;
+  targetTab?: 'overview' | 'politics' | 'economy' | 'trade' | 'military' | 'diplomacy' | 'intel';
+  timestampTurn: number;
 }
 
 export interface GameState {
@@ -82,6 +116,8 @@ export interface GameState {
   difficulty: GameDifficulty;
   countries: Record<string, Country>;
   relations: Record<string, Record<string, number>>; // [fromCountryId][toCountryId] = score (-100 to +100)
+  bilateralRelations?: Record<string, Record<string, BilateralRelation>>;
+  diplomaticLog?: DiplomaticLogEntry[];
   alliances: Record<string, Alliance>;
   unResolutions: UNResolution[];
   policies: Policy[];
@@ -91,7 +127,14 @@ export interface GameState {
   history: TurnHistoryPoint[];
   turnDebrief: TurnDebrief | null;
   activeBattleReport: BattleReport | null;
+  /** Abstract share of a country's pre-war territory kept under government control. */
+  territoryControl?: Record<string, number>;
+  /** Turn on which each bilateral war began, keyed by a stable sorted pair. */
+  warStartTurns?: Record<string, number>;
+  /** Recently surfaced event ids used to prevent repetitive crisis cards. */
+  eventHistory?: string[];
   tradeState: TradeState;
+  activeAlerts?: GameAlert[];
   gameOver: boolean;
   victory: boolean;
   endGameReason: string | null;

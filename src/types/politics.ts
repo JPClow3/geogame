@@ -16,6 +16,14 @@ export interface PolicyEffects {
     conservatives?: number;
     bureaucracy?: number;
   };
+  factionInfluence?: {
+    oligarchs?: number;
+    workers?: number;
+    military?: number;
+    youth?: number;
+    conservatives?: number;
+    bureaucracy?: number;
+  };
   budgetCostAnnual?: number;     // Custo anual em $B
 }
 

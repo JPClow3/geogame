@@ -14,7 +14,9 @@ export type DiplomaticActionType =
   | 'COVERT_DESTABILIZE'
   | 'COVERT_SABOTAGE'
   | 'DECLARE_WAR'
-  | 'OFFER_PEACE';
+  | 'OFFER_PEACE'
+  | 'NUCLEAR_STRIKE_TACTICAL'
+  | 'NUCLEAR_STRIKE_STRATEGIC';
 
 export interface Alliance {
   id: string;
@@ -54,6 +56,18 @@ export interface UNResolution {
   };
 }
 
+export type DiplomaticEventType = 
+  | DiplomaticActionType
+  | 'JOIN_ALLIANCE'
+  | 'LEAVE_ALLIANCE'
+  | 'COLLECTIVE_DEFENSE'
+  | 'UN_RESOLUTION_PROPOSED'
+  | 'UN_RESOLUTION_PASSED'
+  | 'UN_RESOLUTION_VETOED'
+  | 'UN_RESOLUTION_REJECTED'
+  | 'UN_RESOLUTION_VOTE'
+  | 'TREATY_EXPIRED';
+
 export interface BilateralRelation {
   targetId: string;
   score: number;             // -100 (Inimigo Declarado) a +100 (Aliado Incondicional)
@@ -68,8 +82,8 @@ export interface DiplomaticLogEntry {
   id: string;
   date: string;
   actorId: string;
-  targetId: string;
-  action: DiplomaticActionType;
+  targetId?: string;
+  action: DiplomaticEventType;
   details: string;
   impact: number;
 }

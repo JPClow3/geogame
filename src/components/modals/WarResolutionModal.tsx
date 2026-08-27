@@ -5,9 +5,11 @@ import {
   Swords, 
   Users, 
   Plane, 
+  Anchor,
   MapPin, 
   ArrowRight,
-  Shield
+  Shield,
+  Compass
 } from 'lucide-react';
 import { Flag } from '../common/Flag';
 
@@ -21,6 +23,8 @@ export const WarResolutionModal: React.FC = () => {
   const defender = state.countries[battle.defenderId];
   const isPlayerAttacker = battle.attackerId === state.playerCountryId;
   const isPlayerWinner = (isPlayerAttacker && battle.attackerWon) || (!isPlayerAttacker && !battle.attackerWon);
+
+  const theater = battle.theaterOutcomes;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in">
@@ -37,7 +41,7 @@ export const WarResolutionModal: React.FC = () => {
             </div>
             <div>
               <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
-                RELATÓRIO TÁTICO DE COMBATE NO FRONT • {battle.dateLabel}
+                RELATÓRIO TÁTICO DE COMBATE MULTI-TEATRO • {battle.dateLabel}
               </span>
               <h2 className="text-lg font-bold text-white font-sans flex items-center gap-2">
                 {isPlayerWinner ? 'VITÓRIA TÁTICA DAS SUAS FORÇAS' : 'RECUO E PRESSÃO NO FRONT'}
@@ -46,8 +50,40 @@ export const WarResolutionModal: React.FC = () => {
           </div>
         </div>
 
-        {/* Corpo com Beligerantes e Baixas */}
+        {/* Corpo com Beligerantes, Teatros e Baixas */}
         <div className="p-5 space-y-4 text-xs overflow-y-auto max-h-[75vh] custom-scrollbar">
+          {/* Status dos Teatros de Operações */}
+          {theater && (
+            <div className="grid grid-cols-3 gap-2 bg-[#0d1117] p-3 rounded-xl border border-[#30363d] text-center">
+              <div>
+                <span className="text-[9px] uppercase text-slate-400 font-bold block">Superioridade Aérea</span>
+                <span className={`text-[11px] font-mono font-bold ${
+                  theater.airSuperiority === 'attacker' ? 'text-amber-400' : theater.airSuperiority === 'defender' ? 'text-blue-400' : 'text-slate-400'
+                }`}>
+                  {theater.airSuperiority === 'attacker' ? `${attacker?.name || 'Atacante'}` : theater.airSuperiority === 'defender' ? `${defender?.name || 'Defensor'}` : 'Contestada'}
+                </span>
+              </div>
+
+              <div>
+                <span className="text-[9px] uppercase text-slate-400 font-bold block">Domínio Naval</span>
+                <span className={`text-[11px] font-mono font-bold ${
+                  theater.navalSuperiority === 'attacker' ? 'text-amber-400' : theater.navalSuperiority === 'defender' ? 'text-blue-400' : 'text-slate-400'
+                }`}>
+                  {theater.navalSuperiority === 'attacker' ? `${attacker?.name || 'Atacante'}` : theater.navalSuperiority === 'defender' ? `${defender?.name || 'Defensor'}` : theater.navalSuperiority === 'inapplicable' ? 'Sem Litoral' : 'Equilibrado'}
+                </span>
+              </div>
+
+              <div>
+                <span className="text-[9px] uppercase text-slate-400 font-bold block">Front Terrestre</span>
+                <span className={`text-[11px] font-mono font-bold ${
+                  theater.landOutcome === 'attacker_advance' ? 'text-amber-400' : theater.landOutcome === 'defender_repelled' ? 'text-emerald-400' : 'text-slate-300'
+                }`}>
+                  {theater.landOutcome === 'attacker_advance' ? 'Rompimento' : theater.landOutcome === 'defender_repelled' ? 'Defesa Repeliu' : 'Impasse'}
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* Card dos Beligerantes */}
           <div className="grid grid-cols-2 gap-3 bg-[#0d1117] p-4 rounded-xl border border-[#30363d]">
             {/* Forças Atacantes */}
@@ -70,8 +106,16 @@ export const WarResolutionModal: React.FC = () => {
                 </div>
                 <div className="flex justify-between text-slate-300">
                   <span className="flex items-center gap-1 text-slate-400"><Plane className="w-3 h-3 text-blue-400" /> Aviação:</span>
-                  <span className="text-blue-300">-{battle.attackerLosses.airWings} esquadrões</span>
+                  <span className="text-blue-300">-{battle.attackerLosses.airWings} esq</span>
                 </div>
+                {((battle.attackerLosses.navalFleets ?? 0) > 0 || (battle.attackerLosses.submarines ?? 0) > 0 || (battle.attackerLosses.aircraftCarriers ?? 0) > 0) && (
+                  <div className="flex justify-between text-slate-300">
+                    <span className="flex items-center gap-1 text-slate-400"><Anchor className="w-3 h-3 text-cyan-400" /> Marinha:</span>
+                    <span className="text-cyan-300">
+                      -{battle.attackerLosses.navalFleets ?? 0} nav {(battle.attackerLosses.submarines ?? 0) > 0 ? `• -${battle.attackerLosses.submarines ?? 0} sub` : ''} {(battle.attackerLosses.aircraftCarriers ?? 0) > 0 ? `• -${battle.attackerLosses.aircraftCarriers ?? 0} PA` : ''}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -95,8 +139,16 @@ export const WarResolutionModal: React.FC = () => {
                 </div>
                 <div className="flex justify-between text-slate-300">
                   <span className="flex items-center gap-1 text-slate-400"><Plane className="w-3 h-3 text-blue-400" /> Aviação:</span>
-                  <span className="text-blue-300">-{battle.defenderLosses.airWings} esquadrões</span>
+                  <span className="text-blue-300">-{battle.defenderLosses.airWings} esq</span>
                 </div>
+                {((battle.defenderLosses.navalFleets ?? 0) > 0 || (battle.defenderLosses.submarines ?? 0) > 0 || (battle.defenderLosses.aircraftCarriers ?? 0) > 0) && (
+                  <div className="flex justify-between text-slate-300">
+                    <span className="flex items-center gap-1 text-slate-400"><Anchor className="w-3 h-3 text-cyan-400" /> Marinha:</span>
+                    <span className="text-cyan-300">
+                      -{battle.defenderLosses.navalFleets ?? 0} nav {(battle.defenderLosses.submarines ?? 0) > 0 ? `• -${battle.defenderLosses.submarines ?? 0} sub` : ''} {(battle.defenderLosses.aircraftCarriers ?? 0) > 0 ? `• -${battle.defenderLosses.aircraftCarriers ?? 0} PA` : ''}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -143,3 +195,4 @@ export const WarResolutionModal: React.FC = () => {
     </div>
   );
 };
+

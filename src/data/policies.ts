@@ -10,6 +10,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Atrai corporações multinacionais e dinamiza o mercado acionário ao custo de maior desigualdade na arrecadação.',
     upfrontCost: 2,
     annualCost: 8,
+    requiredStability: 40,
     effects: {
       gdpGrowthDelta: 0.7,
       inflationDelta: 0.2,
@@ -19,6 +20,10 @@ export const INITIAL_POLICIES: Policy[] = [
         workers: -12,
         youth: -5,
         bureaucracy: -8,
+      },
+      factionInfluence: {
+        oligarchs: 8,
+        workers: -4,
       },
     },
   },
@@ -30,6 +35,8 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Eleva a credibilidade ambiental internacional da nação, atraindo fundos ESG, mas pressiona os custos industriais.',
     upfrontCost: 4,
     annualCost: 3,
+    requiredStability: 45,
+    incompatibleWith: ['POL_OFFSHORE_OIL_EXPANSION'],
     effects: {
       gdpGrowthDelta: -0.3,
       inflationDelta: 0.4,
@@ -39,6 +46,10 @@ export const INITIAL_POLICIES: Policy[] = [
         workers: -4,
         youth: 20,
         conservatives: -10,
+      },
+      factionInfluence: {
+        youth: 8,
+        oligarchs: -6,
       },
     },
   },
@@ -50,6 +61,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Erradica a miséria extrema e estimula o consumo das famílias de baixa renda, porém requer volumoso gasto fiscal.',
     upfrontCost: 15,
     annualCost: 35,
+    requiredStability: 50,
     effects: {
       gdpGrowthDelta: 0.4,
       inflationDelta: 0.8,
@@ -61,6 +73,10 @@ export const INITIAL_POLICIES: Policy[] = [
         youth: 18,
         conservatives: -8,
       },
+      factionInfluence: {
+        workers: 12,
+        oligarchs: -8,
+      },
     },
   },
   {
@@ -71,6 +87,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Garante autonomia tecnológica crítica e liderança em semicondutores perante as tensões geopolíticas globais.',
     upfrontCost: 20,
     annualCost: 12,
+    requiredStability: 45,
     effects: {
       gdpGrowthDelta: 1.1,
       inflationDelta: 0.1,
@@ -80,6 +97,10 @@ export const INITIAL_POLICIES: Policy[] = [
         military: 16,
         youth: 12,
         bureaucracy: 8,
+      },
+      factionInfluence: {
+        oligarchs: 6,
+        military: 4,
       },
     },
   },
@@ -93,6 +114,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Especialistas militares neutralizam espionagem em redes de energia, bancos centrais e satélites.',
     upfrontCost: 8,
     annualCost: 6,
+    requiredStability: 35,
     effects: {
       stabilityDelta: 6,
       corruptionDelta: -4,
@@ -100,6 +122,10 @@ export const INITIAL_POLICIES: Policy[] = [
         military: 20,
         bureaucracy: 10,
         youth: 4,
+      },
+      factionInfluence: {
+        military: 10,
+        bureaucracy: 4,
       },
     },
   },
@@ -111,6 +137,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Aumenta drasticamente o efetivo militar dissuasório, mas gera descontentamento entre a juventude urbana.',
     upfrontCost: 10,
     annualCost: 18,
+    requiredStability: 30,
     effects: {
       gdpGrowthDelta: -0.4,
       stabilityDelta: -4,
@@ -119,6 +146,10 @@ export const INITIAL_POLICIES: Policy[] = [
         conservatives: 15,
         youth: -30,
         workers: -8,
+      },
+      factionInfluence: {
+        military: 15,
+        youth: -8,
       },
     },
   },
@@ -130,6 +161,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Cria uma cúpula impenetrável sobre centros urbanos e bases estratégicas vitais.',
     upfrontCost: 25,
     annualCost: 10,
+    requiredStability: 40,
     effects: {
       stabilityDelta: 10,
       approvalDelta: 6,
@@ -137,6 +169,9 @@ export const INITIAL_POLICIES: Policy[] = [
         military: 22,
         conservatives: 12,
         oligarchs: 6,
+      },
+      factionInfluence: {
+        military: 8,
       },
     },
   },
@@ -148,12 +183,17 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Gera bilhões em divisas internacionais e fortalece alianças militares, com ressalvas morais de grupos civis.',
     upfrontCost: 6,
     annualCost: 4,
+    requiredStability: 35,
     effects: {
       gdpGrowthDelta: 0.6,
       factionApproval: {
         military: 18,
         oligarchs: 14,
         youth: -12,
+      },
+      factionInfluence: {
+        military: 10,
+        oligarchs: 6,
       },
     },
   },
@@ -167,6 +207,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Aumenta a expectativa de vida e a produtividade da população, com grande aprovação popular.',
     upfrontCost: 12,
     annualCost: 28,
+    requiredStability: 40,
     effects: {
       gdpGrowthDelta: 0.3,
       stabilityDelta: 15,
@@ -176,6 +217,11 @@ export const INITIAL_POLICIES: Policy[] = [
         youth: 20,
         oligarchs: -10,
         conservatives: 6,
+      },
+      factionInfluence: {
+        workers: 10,
+        youth: 6,
+        oligarchs: -4,
       },
     },
   },
@@ -187,6 +233,8 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Combate desvios e corrupção no governo, mas enfraquece a narrativa oficial em períodos de crise.',
     upfrontCost: 1,
     annualCost: 1,
+    requiredStability: 30,
+    incompatibleWith: ['POL_STATE_SURVEILLANCE'],
     effects: {
       corruptionDelta: -12,
       stabilityDelta: 4,
@@ -198,6 +246,10 @@ export const INITIAL_POLICIES: Policy[] = [
         bureaucracy: -10,
         military: -8,
       },
+      factionInfluence: {
+        youth: 8,
+        bureaucracy: -4,
+      },
     },
   },
   {
@@ -208,6 +260,8 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Reduz a criminalidade e previne sabotagens estrangeiras ao custo da privacidade civil individual.',
     upfrontCost: 9,
     annualCost: 5,
+    requiredStability: 25,
+    incompatibleWith: ['POL_PRESS_FREEDOM_CHARTER'],
     effects: {
       stabilityDelta: 8,
       pressFreedomDelta: -15,
@@ -218,6 +272,11 @@ export const INITIAL_POLICIES: Policy[] = [
         conservatives: 16,
         youth: -28,
         workers: -6,
+      },
+      factionInfluence: {
+        military: 8,
+        bureaucracy: 10,
+        youth: -10,
       },
     },
   },
@@ -231,6 +290,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Garante independência energética total sem emissão de gases estufa e barateia a energia industrial.',
     upfrontCost: 30,
     annualCost: 6,
+    requiredStability: 50,
     effects: {
       gdpGrowthDelta: 0.9,
       stabilityDelta: 8,
@@ -239,6 +299,10 @@ export const INITIAL_POLICIES: Policy[] = [
         military: 14,
         bureaucracy: 8,
         youth: -4,
+      },
+      factionInfluence: {
+        oligarchs: 6,
+        bureaucracy: 4,
       },
     },
   },
@@ -250,6 +314,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Derruba custos logísticos de transporte de cargas e passageiros, dinamizando o comércio interestadual.',
     upfrontCost: 22,
     annualCost: 5,
+    requiredStability: 50,
     effects: {
       gdpGrowthDelta: 1.2,
       inflationDelta: -0.3,
@@ -258,6 +323,10 @@ export const INITIAL_POLICIES: Policy[] = [
         workers: 16,
         oligarchs: 18,
         youth: 14,
+      },
+      factionInfluence: {
+        workers: 6,
+        oligarchs: 6,
       },
     },
   },
@@ -269,6 +338,8 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Maximiza as receitas em petrodólares do Tesouro Nacional para financiamento de fundos soberanos.',
     upfrontCost: 15,
     annualCost: 2,
+    requiredStability: 40,
+    incompatibleWith: ['POL_CARBON_TAX_CREDITS'],
     effects: {
       gdpGrowthDelta: 1.4,
       inflationDelta: -0.2,
@@ -277,6 +348,10 @@ export const INITIAL_POLICIES: Policy[] = [
         workers: 12,
         conservatives: 10,
         youth: -22,
+      },
+      factionInfluence: {
+        oligarchs: 10,
+        youth: -6,
       },
     },
   },
@@ -290,6 +365,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Restaura a confiança dos investidores internacionais e a legitimidade das instituições democráticas.',
     upfrontCost: 5,
     annualCost: 4,
+    requiredStability: 40,
     effects: {
       corruptionDelta: -22,
       stabilityDelta: 12,
@@ -299,6 +375,12 @@ export const INITIAL_POLICIES: Policy[] = [
         youth: 24,
         bureaucracy: -18,
         oligarchs: -14,
+      },
+      factionInfluence: {
+        bureaucracy: -8,
+        oligarchs: -6,
+        youth: 8,
+        workers: 6,
       },
     },
   },
@@ -310,6 +392,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Ancora as expectativas de mercado e reduz o risco-país, mas restringe o controle direto do presidente sobre juros.',
     upfrontCost: 1,
     annualCost: 0,
+    requiredStability: 45,
     effects: {
       inflationDelta: -0.8,
       gdpGrowthDelta: 0.3,
@@ -317,6 +400,10 @@ export const INITIAL_POLICIES: Policy[] = [
         oligarchs: 22,
         conservatives: 8,
         workers: -10,
+      },
+      factionInfluence: {
+        oligarchs: 10,
+        bureaucracy: -4,
       },
     },
   },
@@ -328,6 +415,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Blinda as contas públicas em momentos de crise e gera rendimentos perpétuos para o Tesouro.',
     upfrontCost: 10,
     annualCost: 2,
+    requiredStability: 55,
     effects: {
       stabilityDelta: 8,
       gdpGrowthDelta: 0.5,
@@ -335,6 +423,10 @@ export const INITIAL_POLICIES: Policy[] = [
         oligarchs: 16,
         bureaucracy: 12,
         workers: 8,
+      },
+      factionInfluence: {
+        bureaucracy: 6,
+        oligarchs: 4,
       },
     },
   },
@@ -346,12 +438,17 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Garante supremacia informacional em tempo de guerra e comando e controle autônomo.',
     upfrontCost: 14,
     annualCost: 6,
+    requiredStability: 45,
     effects: {
       stabilityDelta: 6,
       factionApproval: {
         military: 24,
         youth: 10,
         oligarchs: 8,
+      },
+      factionInfluence: {
+        military: 12,
+        bureaucracy: 4,
       },
     },
   },
@@ -363,6 +460,7 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Impede a espionagem e captura de dados por potências estrangeiras, dinamizando o mercado de tecnologia local.',
     upfrontCost: 4,
     annualCost: 3,
+    requiredStability: 35,
     effects: {
       corruptionDelta: -6,
       stabilityDelta: 6,
@@ -371,6 +469,10 @@ export const INITIAL_POLICIES: Policy[] = [
         youth: 18,
         bureaucracy: 14,
         oligarchs: -4,
+      },
+      factionInfluence: {
+        bureaucracy: 6,
+        youth: 4,
       },
     },
   },
@@ -382,12 +484,17 @@ export const INITIAL_POLICIES: Policy[] = [
     lore: 'Barateia a produção de alimentos e eleva os excedentes exportáveis de grãos.',
     upfrontCost: 3,
     annualCost: 4,
+    requiredStability: 35,
     effects: {
       inflationDelta: -0.6,
       gdpGrowthDelta: 0.4,
       factionApproval: {
         oligarchs: 20,
         workers: 10,
+      },
+      factionInfluence: {
+        oligarchs: 8,
+        workers: 4,
       },
     },
   },

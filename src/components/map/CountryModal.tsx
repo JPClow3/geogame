@@ -15,7 +15,11 @@ import {
   HandCoins, 
   Radiation,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Eye,
+  TrendingUp,
+  Shield,
+  FileText
 } from 'lucide-react';
 import { formatCurrency, formatPopulation } from '../../utils/formatters';
 import { Flag } from '../common/Flag';
@@ -33,6 +37,15 @@ export const CountryModal: React.FC<CountryModalProps> = ({ country, onClose }) 
   const currentRelation = state.relations[player?.id || '']?.[country.id] ?? 0;
   const isSanctionedByMe = player?.sanctionsImposedOn?.includes(country.id);
   const isAtWar = player?.atWarWith?.includes(country.id);
+
+  const bilateral = state.bilateralRelations?.[player?.id || '']?.[country.id];
+  const treaties = bilateral?.treaties || [];
+  const hasFTA = treaties.includes('FTA');
+  const hasDefensePact = treaties.includes('DEFENSE_PACT');
+  const hasNonAggression = treaties.includes('NON_AGGRESSION');
+  const intelLevel = bilateral?.intelNetworkLevel ?? 25;
+  const tradeVolume = bilateral?.tradeVolume ?? 10;
+  const grievances = bilateral?.historicalGrievances || [];
 
   const [feedback, setFeedback] = useState<{ success: boolean; message: string } | null>(null);
 
@@ -95,10 +108,10 @@ export const CountryModal: React.FC<CountryModalProps> = ({ country, onClose }) 
 
         {/* Corpo do Dossiê */}
         <div className="p-5 space-y-5 overflow-y-auto flex-1 custom-scrollbar">
-          {/* 1. Barra de Relações Bilaterais */}
+          {/* 1. Barra de Relações Bilaterais & Tratados Ativos */}
           {!isSelf && (
-            <div className="bg-[#0d1117] p-3.5 rounded-xl border border-[#30363d]">
-              <div className="flex items-center justify-between text-xs mb-2">
+            <div className="bg-[#0d1117] p-3.5 rounded-xl border border-[#30363d] space-y-3">
+              <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-300 font-semibold flex items-center gap-1.5">
                   <HeartHandshake className="w-4 h-4 text-blue-400" />
                   Relação Bilateral com seu Governo:
@@ -107,6 +120,7 @@ export const CountryModal: React.FC<CountryModalProps> = ({ country, onClose }) 
                   {relBadge.label} ({currentRelation > 0 ? `+${currentRelation}` : currentRelation})
                 </span>
               </div>
+
               <div className="w-full bg-[#21262d] h-2.5 rounded-full overflow-hidden">
                 <div 
                   className={`h-full transition-all duration-500 ${
@@ -115,6 +129,48 @@ export const CountryModal: React.FC<CountryModalProps> = ({ country, onClose }) 
                   style={{ width: `${Math.max(5, ((currentRelation + 100) / 200) * 100)}%` }}
                 />
               </div>
+
+              {/* Badges de Tratados e Inteligência Bilateral */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#21262d] text-[11px]">
+                <div className="flex flex-wrap gap-1.5">
+                  {treaties.map(t => (
+                    <span key={t} className="px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-500/40 font-mono font-bold text-[10px]">
+                      {t === 'FTA' ? 'TLC / Livre Comércio' : t === 'DEFENSE_PACT' ? 'Pacto de Defesa Mútua' : 'Não-Agressão'}
+                    </span>
+                  ))}
+                  {bilateral?.embargo && (
+                    <span className="px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-500/40 font-mono font-bold text-[10px]">
+                      EMBARGO ATIVO
+                    </span>
+                  )}
+                  {treaties.length === 0 && !bilateral?.embargo && (
+                    <span className="text-slate-400 italic text-[11px]">Nenhum tratado bilateral ativo.</span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-3 text-slate-300 font-mono text-[10px]">
+                  <span className="flex items-center gap-1">
+                    <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+                    Fluxo: ${tradeVolume}B/ano
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Eye className="w-3.5 h-3.5 text-indigo-400" />
+                    Rede HUMINT: {intelLevel}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Queixas Históricas */}
+              {grievances.length > 0 && (
+                <div className="bg-amber-950/30 p-2 rounded-lg border border-amber-500/30 text-[11px]">
+                  <span className="font-bold text-amber-300 block mb-0.5">Queixas Históricas ({grievances.length}):</span>
+                  <ul className="list-disc list-inside space-y-0.5 text-amber-200/80">
+                    {grievances.map((g, idx) => (
+                      <li key={idx}>{g}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
 
@@ -212,11 +268,11 @@ export const CountryModal: React.FC<CountryModalProps> = ({ country, onClose }) 
             </div>
           )}
 
-          {/* 4. Ações Bilaterais Disponíveis */}
+          {/* 5. Ações Bilaterais Disponíveis */}
           {!isSelf && (
             <div className="space-y-2.5">
               <div className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
-                Ações Governamentais & Diplomáticas
+                Ações Governamentais, Tratados & Inteligência
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -231,25 +287,84 @@ export const CountryModal: React.FC<CountryModalProps> = ({ country, onClose }) 
                   </div>
                 </button>
 
+                {/* Botão Dinâmico de TLC: Assinar vs Revogar */}
+                {hasFTA ? (
+                  <button
+                    onClick={() => handleAction('CANCEL_FTA')}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-amber-950/40 hover:bg-amber-900/60 text-amber-300 border border-amber-500/40 font-semibold text-xs transition active:scale-95 text-left"
+                  >
+                    <FileText className="w-4 h-4 text-amber-400 shrink-0" />
+                    <div>
+                      <div>Revogar Tratado de Livre Comércio</div>
+                      <div className="text-[10px] text-amber-400/80 font-normal">Cancela TLC • -15 Relação • Reverte bônus</div>
+                    </div>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handleAction('SIGN_FTA')}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#0d1117] hover:bg-[#21262d] text-blue-300 border border-[#30363d] hover:border-blue-500/40 font-semibold text-xs transition active:scale-95 text-left"
+                  >
+                    <HandCoins className="w-4 h-4 text-blue-400 shrink-0" />
+                    <div>
+                      <div>Tratado de Livre Comércio (TLC)</div>
+                      <div className="text-[10px] text-slate-400 font-normal">Impulsiona PIB de ambos (+0.3%)</div>
+                    </div>
+                  </button>
+                )}
+
                 <button
-                  onClick={() => handleAction('SIGN_FTA')}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#0d1117] hover:bg-[#21262d] text-blue-300 border border-[#30363d] hover:border-blue-500/40 font-semibold text-xs transition active:scale-95 text-left"
+                  onClick={() => handleAction('DEFENSE_PACT')}
+                  className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border font-semibold text-xs transition active:scale-95 text-left ${
+                    hasDefensePact
+                      ? 'bg-indigo-950/40 text-indigo-300 border-indigo-500/50'
+                      : 'bg-[#0d1117] hover:bg-[#21262d] text-indigo-300 border-[#30363d] hover:border-indigo-500/40'
+                  }`}
                 >
-                  <HandCoins className="w-4 h-4 text-blue-400 shrink-0" />
+                  <ShieldAlert className="w-4 h-4 text-indigo-400 shrink-0" />
                   <div>
-                    <div>Tratado de Livre Comércio (TLC)</div>
-                    <div className="text-[10px] text-slate-400 font-normal">Impulsiona PIB de ambos (+0.3%)</div>
+                    <div>{hasDefensePact ? 'Pacto Defensivo em Vigor' : 'Pacto de Assistência Militar'}</div>
+                    <div className="text-[10px] text-slate-400 font-normal">
+                      {hasDefensePact ? 'Segurança mútua ativa' : 'Exige afinidade superior (+55)'}
+                    </div>
                   </div>
                 </button>
 
                 <button
-                  onClick={() => handleAction('DEFENSE_PACT')}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#0d1117] hover:bg-[#21262d] text-indigo-300 border border-[#30363d] hover:border-indigo-500/40 font-semibold text-xs transition active:scale-95 text-left"
+                  onClick={() => handleAction('NON_AGGRESSION')}
+                  className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border font-semibold text-xs transition active:scale-95 text-left ${
+                    hasNonAggression
+                      ? 'bg-cyan-950/40 text-cyan-300 border-cyan-500/50'
+                      : 'bg-[#0d1117] hover:bg-[#21262d] text-cyan-300 border-[#30363d] hover:border-cyan-500/40'
+                  }`}
                 >
-                  <ShieldAlert className="w-4 h-4 text-indigo-400 shrink-0" />
+                  <Shield className="w-4 h-4 text-cyan-400 shrink-0" />
                   <div>
-                    <div>Pacto de Assistência Militar</div>
-                    <div className="text-[10px] text-slate-400 font-normal">Exige afinidade superior (+55)</div>
+                    <div>{hasNonAggression ? 'Tratado de Não-Agressão Ativo' : 'Tratado de Não-Agressão'}</div>
+                    <div className="text-[10px] text-slate-400 font-normal">
+                      {hasNonAggression ? 'Compromisso mútuo de paz' : 'Garante desmilitarização fronteiriça'}
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => handleAction('COVERT_ESPIONAGE')}
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#0d1117] hover:bg-[#21262d] text-sky-300 border border-[#30363d] hover:border-sky-500/40 font-semibold text-xs transition active:scale-95 text-left"
+                >
+                  <Eye className="w-4 h-4 text-sky-400 shrink-0" />
+                  <div>
+                    <div>Espionagem Clandestina (HUMINT)</div>
+                    <div className="text-[10px] text-slate-400 font-normal">Custo: $0.8B • Infiltra rede de agentes</div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => handleAction('COVERT_CYBER')}
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#0d1117] hover:bg-[#21262d] text-purple-300 border border-[#30363d] font-semibold text-xs transition active:scale-95 text-left"
+                >
+                  <Zap className="w-4 h-4 text-purple-400 shrink-0" />
+                  <div>
+                    <div>Ataque Cibernético Secreto</div>
+                    <div className="text-[10px] text-slate-400 font-normal">Desestabiliza infraestrutura do rival</div>
                   </div>
                 </button>
 
@@ -282,17 +397,6 @@ export const CountryModal: React.FC<CountryModalProps> = ({ country, onClose }) 
                 </button>
 
                 <button
-                  onClick={() => handleAction('COVERT_CYBER')}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#0d1117] hover:bg-[#21262d] text-purple-300 border border-[#30363d] font-semibold text-xs transition active:scale-95 text-left"
-                >
-                  <Zap className="w-4 h-4 text-purple-400 shrink-0" />
-                  <div>
-                    <div>Ataque Cibernético Secreto</div>
-                    <div className="text-[10px] text-slate-400 font-normal">Desestabiliza infraestrutura do rival</div>
-                  </div>
-                </button>
-
-                <button
                   onClick={() => handleAction(isAtWar ? 'OFFER_PEACE' : 'DECLARE_WAR')}
                   className={`col-span-1 sm:col-span-2 flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition active:scale-95 border shadow-md ${
                     isAtWar
@@ -311,3 +415,4 @@ export const CountryModal: React.FC<CountryModalProps> = ({ country, onClose }) 
     </div>
   );
 };
+

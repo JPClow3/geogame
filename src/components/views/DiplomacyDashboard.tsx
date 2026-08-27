@@ -13,7 +13,13 @@ import {
   CheckCircle2,
   XCircle,
   AlertOctagon,
-  Scale
+  Scale,
+  History,
+  Shield,
+  Eye,
+  TrendingUp,
+  LogOut,
+  LogIn
 } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
 import { Flag } from '../common/Flag';
@@ -21,9 +27,16 @@ import { soundManager } from '../../utils/audio';
 import { UNResolutionCategory } from '../../types/diplomacy';
 
 export const DiplomacyDashboard: React.FC = () => {
-  const { state, setSelectedTargetCountry, voteUNResolution, proposeUNResolution } = useGame();
+  const { 
+    state, 
+    setSelectedTargetCountry, 
+    voteUNResolution, 
+    proposeUNResolution,
+    joinAlliance,
+    leaveAlliance 
+  } = useGame();
   const player = state.countries[state.playerCountryId];
-  const [subTab, setSubTab] = useState<'bilateral' | 'un' | 'alliances' | 'sanctions'>('bilateral');
+  const [subTab, setSubTab] = useState<'bilateral' | 'un' | 'alliances' | 'sanctions' | 'history'>('bilateral');
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState<'ALL' | 'ALLIES' | 'FRIENDLY' | 'NEUTRAL' | 'HOSTILE'>('ALL');
 
@@ -51,10 +64,11 @@ export const DiplomacyDashboard: React.FC = () => {
     return true;
   });
 
-  const handleSubTab = (tab: 'bilateral' | 'un' | 'alliances' | 'sanctions') => {
+  const handleSubTab = (tab: 'bilateral' | 'un' | 'alliances' | 'sanctions' | 'history') => {
     soundManager.playClick();
     setSubTab(tab);
   };
+
 
   const handleProposeResolution = (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,7 +122,7 @@ export const DiplomacyDashboard: React.FC = () => {
       </div>
 
       {/* 2. Navegação por Sub-abas */}
-      <div className="flex items-center gap-2 border-b border-[#30363d] pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#30363d] pb-2">
         <button
           onClick={() => handleSubTab('bilateral')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition ${
@@ -142,7 +156,7 @@ export const DiplomacyDashboard: React.FC = () => {
           }`}
         >
           <Globe2 className="w-4 h-4" />
-          <span>Blocos & Alianças (OTAN / BRICS)</span>
+          <span>Blocos & Alianças ({Object.keys(state.alliances || {}).length})</span>
         </button>
 
         <button
@@ -155,6 +169,18 @@ export const DiplomacyDashboard: React.FC = () => {
         >
           <Ban className="w-4 h-4" />
           <span>Sanções Internacionais ({player.sanctionsImposedOn.length})</span>
+        </button>
+
+        <button
+          onClick={() => handleSubTab('history')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition ${
+            subTab === 'history'
+              ? 'bg-blue-600 text-white shadow-md'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#161b22]'
+          }`}
+        >
+          <History className="w-4 h-4" />
+          <span>Histórico Diplomático ({(state.diplomaticLog || []).length})</span>
         </button>
       </div>
 
@@ -198,6 +224,11 @@ export const DiplomacyDashboard: React.FC = () => {
               const score = state.relations[player.id]?.[c.id] ?? 0;
               const isAtWar = player.atWarWith?.includes(c.id);
               const scoreColor = score >= 50 ? 'text-emerald-400' : score >= 15 ? 'text-blue-300' : score >= -20 ? 'text-slate-300' : score >= -60 ? 'text-amber-400' : 'text-rose-500';
+              const bilateral = state.bilateralRelations?.[player.id]?.[c.id];
+              const treaties = bilateral?.treaties || [];
+              const tradeVol = bilateral?.tradeVolume ?? 10;
+              const intelLvl = bilateral?.intelNetworkLevel ?? 25;
+              const grievances = bilateral?.historicalGrievances || [];
 
               return (
                 <div
@@ -218,14 +249,43 @@ export const DiplomacyDashboard: React.FC = () => {
                       </span>
                     </div>
 
-                    <div className="space-y-1 text-[11px] text-slate-400 my-2">
+                    {/* Tratados Ativos & Badges */}
+                    <div className="flex flex-wrap gap-1 mb-2">
+                      {treaties.map(t => (
+                        <span key={t} className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-500/40">
+                          {t === 'FTA' ? 'TLC / Livre Comércio' : t === 'DEFENSE_PACT' ? 'Pacto Defensivo' : 'Não-Agressão'}
+                        </span>
+                      ))}
+                      {bilateral?.embargo && (
+                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-500/40">
+                          EMBARGO ATIVO
+                        </span>
+                      )}
+                      {grievances.length > 0 && (
+                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/40" title={grievances.join('\n')}>
+                          {grievances.length} Queixa(s)
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="space-y-1 text-[11px] text-slate-400 my-2 bg-[#0d1117] p-2 rounded-lg border border-[#21262d]">
+                      <div className="flex justify-between">
+                        <span>Fluxo Comercial:</span>
+                        <span className="font-mono text-slate-200 flex items-center gap-1">
+                          <TrendingUp className="w-3 h-3 text-emerald-400" />
+                          ${tradeVol}B / ano
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Rede de Inteligência:</span>
+                        <span className="font-mono text-slate-200 flex items-center gap-1">
+                          <Eye className="w-3 h-3 text-indigo-400" />
+                          {intelLvl}% HUMINT
+                        </span>
+                      </div>
                       <div className="flex justify-between">
                         <span>PIB Nominal:</span>
                         <span className="font-mono text-slate-200">{formatCurrency(c.gdp)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Forças Ativas:</span>
-                        <span className="font-mono text-slate-200">{c.armedForces?.activePersonnel?.toLocaleString()}</span>
                       </div>
                     </div>
                   </div>
@@ -259,7 +319,7 @@ export const DiplomacyDashboard: React.FC = () => {
               </div>
               <h3 className="text-base font-bold text-white">Governança Global e Direito Internacional</h3>
               <p className="text-xs text-slate-400 max-w-2xl">
-                Proponha e vote resoluções vinculantes. Os 5 Membros Permanentes (P5: EUA, Rússia, China, Reino Unido e França) possuem poder de veto soberano.
+                Proponha e vote resoluções vinculantes. Os 5 Membros Permanentes (P5: EUA, Rússia, China, Reino Unido e França) possuem poder de veto soberano. Países votam autonomamente com base em seus interesses nacionais e alianças.
               </p>
             </div>
 
@@ -330,24 +390,40 @@ export const DiplomacyDashboard: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Placar de Votos */}
-                      <div className="flex items-center justify-between text-[11px] font-mono border-t border-[#21262d] pt-2">
-                        <div className="flex items-center gap-3">
-                          <span className="text-emerald-400 font-bold flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> A Favor: {res.votesFor.length}
-                          </span>
-                          <span className="text-rose-400 font-bold flex items-center gap-1">
-                            <XCircle className="w-3.5 h-3.5" /> Contra: {res.votesAgainst.length}
-                          </span>
-                          <span className="text-slate-400 font-bold">
-                            Abstenções: {res.votesAbstain.length}
-                          </span>
+                      {/* Placar de Votos com Lista de Países */}
+                      <div className="space-y-2 border-t border-[#21262d] pt-2">
+                        <div className="flex items-center justify-between text-[11px] font-mono">
+                          <div className="flex items-center gap-3">
+                            <span className="text-emerald-400 font-bold flex items-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> A Favor: {res.votesFor.length}
+                            </span>
+                            <span className="text-rose-400 font-bold flex items-center gap-1">
+                              <XCircle className="w-3.5 h-3.5" /> Contra: {res.votesAgainst.length}
+                            </span>
+                            <span className="text-slate-400 font-bold">
+                              Abstenções: {res.votesAbstain.length}
+                            </span>
+                          </div>
+                          {res.p5VetoedBy && (
+                            <span className="text-rose-400 font-bold flex items-center gap-1">
+                              <AlertOctagon className="w-3.5 h-3.5" /> Vetado por {res.p5VetoedBy}
+                            </span>
+                          )}
                         </div>
-                        {res.p5VetoedBy && (
-                          <span className="text-rose-400 font-bold flex items-center gap-1">
-                            <AlertOctagon className="w-3.5 h-3.5" /> Vetado por {res.p5VetoedBy}
-                          </span>
-                        )}
+
+                        {/* Breakdown dos Votantes */}
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          {res.votesFor.slice(0, 8).map(vId => (
+                            <span key={vId} className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/30">
+                              ✓ {vId}
+                            </span>
+                          ))}
+                          {res.votesAgainst.slice(0, 8).map(vId => (
+                            <span key={vId} className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-rose-950 text-rose-300 border border-rose-500/30">
+                              ✗ {vId}
+                            </span>
+                          ))}
+                        </div>
                       </div>
 
                       {/* Botões de Votação (Se estiver em votação) */}
@@ -478,6 +554,9 @@ export const DiplomacyDashboard: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {Object.values(state.alliances).map(a => {
             const isMember = player.alliances.includes(a.id);
+            const leaderId = a.leaderId || a.members[0];
+            const leaderCountry = state.countries[leaderId];
+
             return (
               <div
                 key={a.id}
@@ -492,12 +571,23 @@ export const DiplomacyDashboard: React.FC = () => {
                           {a.acronym}
                         </span>
                       </h3>
-                      <span className="text-[10px] text-slate-400 uppercase font-semibold">Tipo: {a.type}</span>
+                      <div className="flex items-center gap-2 text-[10px] text-slate-400 uppercase font-semibold mt-0.5">
+                        <span>Tipo: {a.type}</span>
+                        <span>•</span>
+                        <span className="flex items-center gap-1 text-slate-300">
+                          <Shield className="w-3 h-3 text-amber-400" />
+                          Líder: {leaderCountry?.name || leaderId}
+                        </span>
+                      </div>
                     </div>
 
-                    {isMember && (
+                    {isMember ? (
                       <span className="px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold font-mono">
                         ESTADO MEMBRO
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 text-[11px] font-bold font-mono">
+                        NÃO MEMBRO
                       </span>
                     )}
                   </div>
@@ -505,6 +595,18 @@ export const DiplomacyDashboard: React.FC = () => {
                   <p className="text-xs text-slate-300 my-3 leading-relaxed">
                     {a.description}
                   </p>
+
+                  {/* Vantagens Estruturais do Bloco */}
+                  <div className="bg-[#0d1117] p-2.5 rounded-xl border border-[#21262d] mb-3 text-[11px]">
+                    <span className="text-slate-400 font-semibold block mb-1">Vantagens & Benefícios do Bloco:</span>
+                    <span className="text-slate-200">
+                      {a.type === 'Econômico' 
+                        ? `Integração tarifária e bônus de crescimento de até +${(0.05 * Math.min(6, a.members.length)).toFixed(2)}% no PIB.`
+                        : a.type === 'Militar'
+                        ? 'Garantia mútua de Segurança Coletiva (Art. 5º) e bônus de +5 de Prontidão Militar.'
+                        : 'Estabilidade de preços nos mercados energéticos e coordenação de exportação.'}
+                    </span>
+                  </div>
 
                   <div className="space-y-1.5">
                     <div className="text-[11px] text-slate-400 font-semibold uppercase">Países Membros ({a.members.length}):</div>
@@ -522,11 +624,33 @@ export const DiplomacyDashboard: React.FC = () => {
                           >
                             <Flag countryId={mId} countryName={mCountry?.name} size="xs" />
                             <span>{mCountry?.name || mId}</span>
+                            {mId === leaderId && <span className="text-[9px] text-amber-400 font-bold">★</span>}
                           </span>
                         );
                       })}
                     </div>
                   </div>
+                </div>
+
+                {/* Botões de Ação de Aliança */}
+                <div className="mt-4 pt-3 border-t border-[#30363d] flex gap-2">
+                  {isMember ? (
+                    <button
+                      onClick={() => leaveAlliance(a.id)}
+                      className="w-full py-2 rounded-xl bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-500/40 text-xs font-bold font-mono transition flex items-center justify-center gap-1.5"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Formalizar Saída do Bloco</span>
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => joinAlliance(a.id)}
+                      className="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold font-mono shadow-md transition flex items-center justify-center gap-1.5"
+                    >
+                      <LogIn className="w-3.5 h-3.5" />
+                      <span>Solicitar Adesão ao Bloco</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -601,6 +725,79 @@ export const DiplomacyDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* 7. Sub-Aba: Histórico Diplomático */}
+      {subTab === 'history' && (
+        <div className="bg-[#161b22] p-5 rounded-2xl border border-[#30363d] shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-[#30363d] pb-3">
+            <div>
+              <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                <History className="w-4 h-4 text-blue-400" />
+                Registro Oficial de Atos e Tratados Diplomáticos
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Histórico cronológico completo de acordos bilaterais, tratados multilaterais, queixas diplomáticas e ações de inteligência.
+              </p>
+            </div>
+            <span className="text-xs font-mono text-slate-400">
+              {(state.diplomaticLog || []).length} registros
+            </span>
+          </div>
+
+          {(state.diplomaticLog || []).length > 0 ? (
+            <div className="space-y-2 max-h-[500px] overflow-y-auto custom-scrollbar pr-1">
+              {(state.diplomaticLog || []).map(entry => {
+                const actor = state.countries[entry.actorId];
+                const target = entry.targetId ? state.countries[entry.targetId] : undefined;
+
+                return (
+                  <div
+                    key={entry.id}
+                    className="bg-[#0d1117] p-3 rounded-xl border border-[#21262d] flex items-center justify-between gap-4 text-xs"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1 min-w-[90px]">
+                        <Flag countryId={entry.actorId} countryName={actor?.name} size="sm" />
+                        <span className="font-mono font-bold text-slate-300">{actor?.id || entry.actorId}</span>
+                        {target && (
+                          <>
+                            <span className="text-slate-500">→</span>
+                            <Flag countryId={target.id} countryName={target.name} size="sm" />
+                            <span className="font-mono font-bold text-slate-300">{target.id}</span>
+                          </>
+                        )}
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#161b22] text-blue-300 border border-[#30363d]">
+                            {entry.action}
+                          </span>
+                          <span className="text-[11px] text-slate-400 font-mono">{entry.date}</span>
+                        </div>
+                        <p className="text-xs text-slate-200 leading-snug">{entry.details}</p>
+                      </div>
+                    </div>
+
+                    {entry.impact !== 0 && (
+                      <div className={`font-mono font-bold text-xs px-2 py-1 rounded ${
+                        entry.impact > 0 ? 'text-emerald-400 bg-emerald-950/40' : 'text-rose-400 bg-rose-950/40'
+                      }`}>
+                        {entry.impact > 0 ? `+${entry.impact}` : entry.impact}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="p-8 text-center text-slate-400 italic text-xs">
+              Nenhum ato diplomático registrado até o momento.
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
+

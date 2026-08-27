@@ -231,12 +231,30 @@ export function simulateGlobalTradeTurn(state: GameState): {
       continue;
     }
 
-    // Execução da entrega do acordo
-    const costBillions = (deal.monthlyAmount * deal.agreedPricePerUnit) / 1000; // Normalizado em $B
+    // Execução da entrega do acordo com mecânicas de moeda (USD vs LOCAL_BRICS)
+    const baseCostBillions = (deal.monthlyAmount * deal.agreedPricePerUnit) / 1000; // Normalizado em $B
 
-    if (importer.treasury >= costBillions) {
-      importer.treasury -= costBillions;
-      exporter.treasury += costBillions;
+    const isBricsExporter = (exporter.alliances || []).includes('BRICS') || exporter.tradeCurrencyPreference === 'LOCAL_BRICS';
+    const isBricsImporter = (importer.alliances || []).includes('BRICS') || importer.tradeCurrencyPreference === 'LOCAL_BRICS';
+
+    let importerPayment = baseCostBillions;
+    let exporterRevenue = baseCostBillions;
+
+    if (deal.currency === 'LOCAL_BRICS') {
+      if (isBricsExporter && isBricsImporter) {
+        // Sinergia BRICS: Liquidação direta sem taxas de câmbio ocidentais / SWIFT (desconto de transação de 3% para importador)
+        importerPayment = +(baseCostBillions * 0.97).toFixed(3);
+        exporterRevenue = baseCostBillions;
+      } else {
+        // Fricção de moeda não-reserva com parceiro não-alinhado (spread de conversão de 3%)
+        importerPayment = +(baseCostBillions * 1.03).toFixed(3);
+        exporterRevenue = +(baseCostBillions * 0.98).toFixed(3);
+      }
+    }
+
+    if (importer.treasury >= importerPayment) {
+      importer.treasury = Math.max(0, +(importer.treasury - importerPayment).toFixed(2));
+      exporter.treasury = +(exporter.treasury + exporterRevenue).toFixed(2);
 
       // Transferência de estoques
       if (exporter.resourceProfiles?.[deal.commodityId]) {
@@ -249,8 +267,8 @@ export function simulateGlobalTradeTurn(state: GameState): {
         );
       }
 
-      if (exporter.id === playerCountryId) playerTradeRevenue += costBillions;
-      if (importer.id === playerCountryId) playerTradeExpenses += costBillions;
+      if (exporter.id === playerCountryId) playerTradeRevenue += exporterRevenue;
+      if (importer.id === playerCountryId) playerTradeExpenses += importerPayment;
     } else {
       // Inadimplência do importador
       deal.status = 'broken';
@@ -270,10 +288,10 @@ export function simulateGlobalTradeTurn(state: GameState): {
   }
 
   // 4. Processar Consumo, Superávit e Déficit Doméstico
-  const aggregateMarketBalance: Record<CommodityId, { surplusSupply: number; deficitDemand: number }> = {} as any;
+  const aggregateMarketBalance: Record<CommodityId, { surplusSupply: number; deficitDemand: number; totalGlobalProduction: number }> = {} as any;
   const commodityIds = Object.keys(COMMODITIES_CATALOG) as CommodityId[];
   for (const cId of commodityIds) {
-    aggregateMarketBalance[cId] = { surplusSupply: 0, deficitDemand: 0 };
+    aggregateMarketBalance[cId] = { surplusSupply: 0, deficitDemand: 0, totalGlobalProduction: 0 };
   }
 
   for (const country of Object.values(updatedCountries)) {
@@ -284,6 +302,7 @@ export function simulateGlobalTradeTurn(state: GameState): {
       const prof = country.resourceProfiles![cId];
       if (!prof) continue;
 
+      aggregateMarketBalance[cId].totalGlobalProduction += prof.production;
       const spotPrice = tradeState.commodityMarkets[cId].currentPrice;
       const netMonthly = prof.production - prof.consumption;
       prof.exportSurplus = netMonthly;
@@ -337,7 +356,7 @@ export function simulateGlobalTradeTurn(state: GameState): {
     country.tradeBalanceMonthly = +(countryMonthlyRevenue - countryMonthlyExpenses).toFixed(2);
   }
 
-  // 5. Ajustar Preços Globais de Commodities (Curva de Oferta e Demanda)
+  // 5. Calcular Choques Geopolíticos Dinâmicos e Ajustar Preços Globais de Commodities
   for (const cId of commodityIds) {
     const market = tradeState.commodityMarkets[cId];
     const balance = aggregateMarketBalance[cId];
@@ -346,30 +365,80 @@ export function simulateGlobalTradeTurn(state: GameState): {
     market.globalProduction = balance.surplusSupply;
     market.globalConsumption = balance.deficitDemand;
 
-    // Pressão de preço por desequilíbrio de mercado
-    const netPressure = (balance.deficitDemand - balance.surplusSupply) / Math.max(500, balance.surplusSupply + balance.deficitDemand);
-    const volatility = 0.05;
-    const randomNoise = (Math.random() * 0.04 - 0.02);
+    // Calcular Choques de Oferta por Guerras e Sanções dos Principais Produtores
+    let warShockProd = 0;
+    let sanctionShockProd = 0;
+    const totalProd = balance.totalGlobalProduction || 1;
 
-    let priceDeltaPercent = (netPressure * volatility + randomNoise) * 100;
-    
-    // Impacto do Frete Marítimo
-    if (tradeState.globalFreightCostIndex > 110) {
-      priceDeltaPercent += (tradeState.globalFreightCostIndex - 100) * 0.15;
+    for (const country of Object.values(updatedCountries)) {
+      const prod = country.resourceProfiles?.[cId]?.production || 0;
+      if (prod <= 0) continue;
+
+      if ((country.atWarWith && country.atWarWith.length > 0) || country.warExhaustion > 30) {
+        warShockProd += prod * (country.atWarWith?.length > 0 ? 1.0 : country.warExhaustion / 100);
+      }
+      if (country.sanctionsSufferedFrom && country.sanctionsSufferedFrom.length > 0) {
+        sanctionShockProd += prod * Math.min(1.0, country.sanctionsSufferedFrom.length * 0.25);
+      }
     }
 
+    const warShock = Math.min(0.8, (warShockProd / totalProd) * 1.2);
+    const sanctionShock = Math.min(0.5, (sanctionShockProd / totalProd) * 0.8);
+
+    // Calcular Choques de Interdição em Estreitos Marítimos Críticos
+    let chokepointShock = 0;
+    for (const cp of Object.values(tradeState.chokepoints)) {
+      if (cp.criticalCommodities.includes(cId)) {
+        if (cp.status === 'blockaded') {
+          chokepointShock += 0.35;
+        } else if (cp.status === 'high_risk') {
+          chokepointShock += 0.15;
+        } else if (cp.status === 'restricted') {
+          chokepointShock += 0.08;
+        }
+      }
+    }
+
+    // Choque Geopolítico Alvo
+    const targetShockFactor = Math.max(0.6, Math.min(3.5, +(1.0 + warShock + sanctionShock + chokepointShock).toFixed(3)));
+    const previousShock = market.shockFactor || 1.0;
+    // Suavização exponencial do choque
+    const newShockFactor = +(previousShock * 0.4 + targetShockFactor * 0.6).toFixed(3);
+    market.shockFactor = newShockFactor;
+
+    // Alertas de Choque no Mercado
+    if (newShockFactor >= 1.25 && previousShock < 1.25 && playerCountryId === 'BRA') {
+      tradeAlerts.push(`CHOQUE DE OFERTA GLOBAL: Cotação de ${info.name} sob forte pressão geopolítica (Fator de Choque: ${newShockFactor}x)!`);
+    }
+
+    // Pressão de mercado (curva de oferta e demanda)
+    const netPressure = (balance.deficitDemand - balance.surplusSupply) / Math.max(500, balance.surplusSupply + balance.deficitDemand);
+    const freightCostMultiplier = Math.max(1.0, tradeState.globalFreightCostIndex / 100);
+    const randomNoise = (Math.random() * 0.03 - 0.015);
+
+    // Preço alvo em função do Preço Base, Fator de Choque, Pressão de Demanda e Fretes
+    const targetPrice = info.basePrice * newShockFactor * (1 + netPressure * 0.30) * (freightCostMultiplier > 1.05 ? 1 + (freightCostMultiplier - 1) * 0.4 : 1.0);
+
     const previousPrice = market.currentPrice;
-    const newPrice = Math.max(info.basePrice * 0.35, Math.min(info.basePrice * 3.5, +(previousPrice * (1 + priceDeltaPercent / 100)).toFixed(2)));
-    
+    const newPrice = Math.max(
+      info.basePrice * 0.30,
+      Math.min(
+        info.basePrice * 4.0,
+        +(previousPrice * 0.55 + targetPrice * 0.45 + (randomNoise * previousPrice)).toFixed(2)
+      )
+    );
+
     market.currentPrice = newPrice;
     market.priceChangePercent = +(((newPrice - previousPrice) / previousPrice) * 100).toFixed(1);
 
     // Atualizar histórico de preços
     const currentHist = market.priceHistory || [];
+    const currentMonth = state.gameDate?.month ?? 1;
+    const currentYear = state.gameDate?.year ?? 2026;
     currentHist.push({
-      dateLabel: `Mês ${state.gameDate.month}/${state.gameDate.year}`,
-      month: state.gameDate.month,
-      year: state.gameDate.year,
+      dateLabel: `Mês ${currentMonth}/${currentYear}`,
+      month: currentMonth,
+      year: currentYear,
       price: newPrice,
     });
     if (currentHist.length > 12) currentHist.shift();
@@ -508,6 +577,16 @@ export function proposeTradeDeal(
     return { success: false, message: `${target.name} recusa negociar acordos bilaterais devido a tensões diplomáticas (relação < -15).`, updatedState: state };
   }
 
+  // Verificação de Moeda na Proposta Inicial
+  const isTargetWestern = (target.alliances || []).includes('NATO') || (target.alliances || []).includes('G7') || target.id === 'USA';
+  if (currency === 'LOCAL_BRICS' && isTargetWestern && relation < 35) {
+    return {
+      success: false,
+      message: `${target.name} recusa liquidar o tratado em moedas BRICS (BRICS Pay) e exige negociação padrão em Dólar (USD).`,
+      updatedState: state,
+    };
+  }
+
   const exporterId = isImport ? target.id : player.id;
   const importerId = isImport ? player.id : target.id;
 
@@ -532,6 +611,147 @@ export function proposeTradeDeal(
   return {
     success: true,
     message: `Acordo bilateral de ${monthlyAmount} un/mês de ${COMMODITIES_CATALOG[commodityId].name} com ${target.name} firmado por ${durationMonths} meses!`,
+    updatedState,
+  };
+}
+
+export function renegotiateTradeDeal(
+  state: GameState,
+  dealId: string,
+  updates: {
+    monthlyAmount?: number;
+    agreedPricePerUnit?: number;
+    currency?: TradeCurrency;
+    durationMonths?: number;
+    isAutoRenew?: boolean;
+  }
+): { success: boolean; message: string; updatedState: GameState } {
+  const updatedState: GameState = JSON.parse(JSON.stringify(state));
+  const deal = updatedState.tradeState?.activeBilateralDeals?.[dealId];
+
+  if (!deal) {
+    return { success: false, message: 'Acordo comercial não encontrado.', updatedState: state };
+  }
+
+  const playerCountryId = state.playerCountryId;
+  const isPlayerExporter = deal.exporterId === playerCountryId;
+  const isPlayerImporter = deal.importerId === playerCountryId;
+
+  if (!isPlayerExporter && !isPlayerImporter) {
+    return { success: false, message: 'Seu país não é parte deste acordo comercial.', updatedState: state };
+  }
+
+  const partnerId = isPlayerExporter ? deal.importerId : deal.exporterId;
+  const partner = state.countries[partnerId];
+  const player = state.countries[playerCountryId];
+
+  if (!partner || !player) {
+    return { success: false, message: 'País parceiro inválido.', updatedState: state };
+  }
+
+  const relation = state.relations[playerCountryId]?.[partnerId] ?? 0;
+  if (relation < -25) {
+    return { 
+      success: false, 
+      message: `${partner.name} recusa renegociar os termos do contrato devido a relações hostis (${relation} pts).`, 
+      updatedState: state 
+    };
+  }
+
+  const commodityInfo = COMMODITIES_CATALOG[deal.commodityId];
+  const market = state.tradeState.commodityMarkets[deal.commodityId];
+  const currentSpotPrice = market?.currentPrice ?? commodityInfo.basePrice;
+
+  const newMonthlyAmount = updates.monthlyAmount !== undefined ? updates.monthlyAmount : deal.monthlyAmount;
+  const newPrice = updates.agreedPricePerUnit !== undefined ? updates.agreedPricePerUnit : deal.agreedPricePerUnit;
+  const newCurrency = updates.currency !== undefined ? updates.currency : deal.currency;
+  const newDuration = updates.durationMonths !== undefined ? updates.durationMonths : deal.durationMonths;
+  const newAutoRenew = updates.isAutoRenew !== undefined ? updates.isAutoRenew : deal.isAutoRenew;
+
+  if (newMonthlyAmount <= 0) {
+    return { success: false, message: 'Volume mensal deve ser superior a zero.', updatedState: state };
+  }
+  if (newPrice <= 0) {
+    return { success: false, message: 'Preço acordado deve ser superior a zero.', updatedState: state };
+  }
+
+  // Avaliação de IA sobre a proposta de renegociação
+  if (isPlayerImporter) {
+    // Jogador importa: quer preço menor ou maior/menor volume
+    const priceRatioToSpot = newPrice / currentSpotPrice;
+    
+    // Se o jogador quer pagar muito abaixo do spot:
+    if (priceRatioToSpot < 0.70) {
+      return {
+        success: false,
+        message: `${partner.name} rejeitou a proposta: o preço proposto ($${newPrice}) está mais de 30% abaixo da cotação spot ($${currentSpotPrice}).`,
+        updatedState: state,
+      };
+    }
+    if (priceRatioToSpot < 0.85 && relation < 25) {
+      return {
+        success: false,
+        message: `${partner.name} exige relações diplomáticas favoráveis (+25) para conceder um desconto de ${Math.round((1 - priceRatioToSpot) * 100)}% abaixo do mercado spot.`,
+        updatedState: state,
+      };
+    }
+
+    // Se o jogador quer aumentar volume de importação, verificar capacidade do parceiro
+    if (newMonthlyAmount > deal.monthlyAmount) {
+      const partnerProfile = partner.resourceProfiles?.[deal.commodityId];
+      if (partnerProfile && (partnerProfile.production < newMonthlyAmount * 0.5)) {
+        return {
+          success: false,
+          message: `${partner.name} não possui capacidade produtiva excedente suficiente para fornecer ${newMonthlyAmount} un/mês de ${commodityInfo.name}.`,
+          updatedState: state,
+        };
+      }
+    }
+  } else {
+    // Jogador exporta: quer preço maior ou vender mais/menos volume
+    const priceRatioToSpot = newPrice / currentSpotPrice;
+
+    // Se o jogador quer cobrar muito acima do spot:
+    if (priceRatioToSpot > 1.30) {
+      return {
+        success: false,
+        message: `${partner.name} rejeitou a proposta: o preço exigido ($${newPrice}) está mais de 30% acima da cotação de mercado ($${currentSpotPrice}).`,
+        updatedState: state,
+      };
+    }
+    if (priceRatioToSpot > 1.12 && relation < 30) {
+      return {
+        success: false,
+        message: `${partner.name} recusa pagar ágio acima do mercado spot sem uma aliança estratégica consolidada (relação atual: ${relation}).`,
+        updatedState: state,
+      };
+    }
+  }
+
+  // Verificação de Moeda: se muda para LOCAL_BRICS e parceiro é pró-EUA/G7
+  if (newCurrency === 'LOCAL_BRICS' && deal.currency === 'USD') {
+    const isPartnerWestern = (partner.alliances || []).includes('NATO') || (partner.alliances || []).includes('G7') || partner.id === 'USA';
+    if (isPartnerWestern && relation < 45) {
+      return {
+        success: false,
+        message: `${partner.name} recusa liquidar o contrato em moedas BRICS (BRICS Pay) e exige manutenção do padrão Dólar (USD).`,
+        updatedState: state,
+      };
+    }
+  }
+
+  // Aplicar as alterações ao contrato
+  deal.monthlyAmount = newMonthlyAmount;
+  deal.agreedPricePerUnit = newPrice;
+  deal.currency = newCurrency;
+  deal.durationMonths = newDuration;
+  deal.remainingMonths = newDuration;
+  deal.isAutoRenew = newAutoRenew;
+  deal.status = 'active';
+
+  return {
+    success: true,
+    message: `Termos do tratado de fornecimento de ${commodityInfo.name} com ${partner.name} renegociados com sucesso! (${newMonthlyAmount} un/mês a $${newPrice}/${commodityInfo.unit} em ${newCurrency}).`,
     updatedState,
   };
 }

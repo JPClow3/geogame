@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { GameState, TurnHistoryPoint, GameDifficulty } from '../types/game';
+import { GameState, TurnHistoryPoint, GameDifficulty, GameAlert } from '../types/game';
+import { detectGameAlerts } from '../engine/alertEngine';
 
 import { Country, TaxRates, BudgetExpenses } from '../types/country';
 import { INITIAL_MAJOR_COUNTRIES, generateFallbackCountry } from '../data/countries';
@@ -8,12 +9,28 @@ import { INITIAL_POLICIES } from '../data/policies';
 import { INITIAL_UN_RESOLUTIONS } from '../data/unResolutions';
 import { SCENARIOS_CATALOG } from '../data/scenarios';
 import { advanceGameTurn } from '../engine/simulationEngine';
-import { executeDiplomaticAction, voteOnUNResolution, proposeNewUNResolution } from '../engine/diplomacyEngine';
-import { procureMilitaryUnit, calculateMilitaryPowerScore } from '../engine/militaryEngine';
+import { 
+  executeDiplomaticAction, 
+  voteOnUNResolution, 
+  proposeNewUNResolution,
+  initializeBilateralRelations,
+  requestJoinAlliance,
+  requestLeaveAlliance,
+  triggerCollectiveDefense
+} from '../engine/diplomacyEngine';
+import { 
+  procureMilitaryUnit, 
+  orderMilitaryProcurement, 
+  cancelMilitaryProcurement, 
+  calculateMilitaryPowerScore, 
+  executeNuclearStrike 
+} from '../engine/militaryEngine';
+import { MilitaryUnitType } from '../types/country';
 import { 
   initializeTradeState, 
   executeSpotTrade, 
   proposeTradeDeal as engineProposeTradeDeal, 
+  renegotiateTradeDeal as engineRenegotiateTradeDeal,
   toggleTargetedEmbargo as engineToggleTargetedEmbargo, 
   setChokepointStance as engineSetChokepointStance, 
   deployChokepointPatrol as engineDeployChokepointPatrol, 
@@ -29,7 +46,22 @@ import {
 } from '../types/trade';
 import { DiplomaticActionType, UNResolution } from '../types/diplomacy';
 import { EventChoice } from '../types/events';
-import { saveGameToStorage, loadGameFromStorage, hasSavedGame, exportSaveFile, importSaveFile } from '../utils/storage';
+import { 
+  saveGameToStorage, 
+  loadGameFromStorage, 
+  hasSavedGame, 
+  exportSaveFile, 
+  importSaveFile,
+  getSaveSlotsList,
+  saveGameToSlot,
+  loadGameFromSlot,
+  deleteSaveSlot,
+  performAutoSave,
+  performQuickSave,
+  loadQuickSave,
+  SaveSlotMetadata
+} from '../utils/storage';
+import { ActiveTab } from '../components/layout/Sidebar';
 import { ToastMessage, ToastContainer } from '../components/common/ToastContainer';
 import { soundManager } from '../utils/audio';
 
@@ -42,10 +74,17 @@ interface GameContextType {
   updateInterestRate: (rate: number) => void;
   togglePolicy: (policyId: string) => { success: boolean; message: string };
   triggerDiplomaticAction: (action: DiplomaticActionType, targetId: string) => { success: boolean; message: string };
+  joinAlliance: (allianceId: string) => { success: boolean; message: string };
+  leaveAlliance: (allianceId: string) => { success: boolean; message: string };
   voteUNResolution: (resolutionId: string, vote: 'FOR' | 'AGAINST' | 'ABSTAIN' | 'VETO') => void;
   proposeUNResolution: (title: string, category: UNResolution['category'], description: string, effects: UNResolution['effects'], targetCountryId?: string) => void;
   dismissBattleReport: () => void;
-  buyMilitaryUnit: (unitType: 'division' | 'airWing' | 'navalFleet' | 'submarine' | 'carrier' | 'airDefense' | 'cyber') => { success: boolean; message: string };
+  buyMilitaryUnit: (unitType: MilitaryUnitType) => { success: boolean; message: string };
+  orderMilitaryUnit: (unitType: MilitaryUnitType) => { success: boolean; message: string };
+  cancelMilitaryContract: (contractId: string) => { success: boolean; message: string };
+  setMilitaryDoctrine: (doctrine: Country['armedForces']['doctrine']) => void;
+  setNuclearDoctrine: (doctrine: 'NFU' | 'MAD' | 'PREEMPTIVE') => void;
+  launchNuclearStrike: (targetId: string, strikeType: 'TACTICAL' | 'STRATEGIC') => { success: boolean; message: string };
   setDefcon: (level: 1 | 2 | 3 | 4 | 5) => void;
   setMobilization: (level: 'Paz' | 'Prontidão' | 'Parcial' | 'Geral') => void;
   handleEventChoice: (choice: EventChoice) => void;
@@ -55,6 +94,7 @@ interface GameContextType {
   buySpotResource: (commodityId: CommodityId, amount: number) => { success: boolean; message: string };
   sellSpotResource: (commodityId: CommodityId, amount: number) => { success: boolean; message: string };
   proposeBilateralTrade: (targetId: string, commodityId: CommodityId, monthlyAmount: number, isImport: boolean, agreedPrice: number, durationMonths: number, currency: TradeCurrency) => { success: boolean; message: string };
+  renegotiateBilateralTrade: (dealId: string, updates: { monthlyAmount?: number; agreedPricePerUnit?: number; currency?: TradeCurrency; durationMonths?: number; isAutoRenew?: boolean }) => { success: boolean; message: string };
   cancelBilateralTrade: (dealId: string) => void;
   toggleCommodityEmbargo: (targetId: string, commodityId: CommodityId) => { success: boolean; message: string };
   updateChokepointStatus: (chokepointId: ChokepointId, status: ChokepointStatus, transitFee: number, blockadedTarget?: string) => { success: boolean; message: string };
@@ -72,7 +112,36 @@ interface GameContextType {
   showToast: (type: ToastMessage['type'], title: string, message: string, iconType?: ToastMessage['iconType']) => void;
   isAudioMuted: boolean;
   toggleAudioMute: () => void;
+  activeAlerts: GameAlert[];
+  dismissAlert: (alertId: string) => void;
+  saveSlots: SaveSlotMetadata[];
+  refreshSaveSlots: () => void;
+  saveToSlot: (slotId: string, customName?: string) => boolean;
+  loadFromSlot: (slotId: string) => boolean;
+  deleteSlot: (slotId: string) => boolean;
+  quickSave: () => boolean;
+  quickLoad: () => boolean;
+  autoSaveFrequency: 'every_turn' | 'every_3_turns' | 'every_6_turns' | 'off';
+  setAutoSaveFrequency: (freq: 'every_turn' | 'every_3_turns' | 'every_6_turns' | 'off') => void;
+  simulationSpeed: '1x' | '2x' | '4x' | '8x';
+  setSimulationSpeed: (speed: '1x' | '2x' | '4x' | '8x') => void;
+  pauseOnCrisis: boolean;
+  setPauseOnCrisis: (val: boolean) => void;
+  isFastForwarding: boolean;
+  fastForwardTurns: (months: number, onProgress?: (current: number, total: number) => void, untilEvent?: boolean) => Promise<{ turnsAdvanced: number; stoppedEarly: boolean; reason?: string }>;
+  stopFastForward: () => void;
+  isAlertDrawerOpen: boolean;
+  setIsAlertDrawerOpen: (open: boolean) => void;
+  isFastForwardModalOpen: boolean;
+  setIsFastForwardModalOpen: (open: boolean) => void;
+  masterVolume: number;
+  setMasterVolume: (val: number) => void;
+  sfxVolume: number;
+  setSfxVolume: (val: number) => void;
+  activeTab: ActiveTab;
+  setActiveTab: (tab: ActiveTab) => void;
 }
+
 
 
 const GameContext = createContext<GameContextType | undefined>(undefined);
@@ -163,6 +232,8 @@ function createInitialState(
     }
   }
 
+  const bilateralRelations = initializeBilateralRelations(countries, relations);
+
   return {
     isStarted: false,
     gameDate: { month: 1, year: 2026 },
@@ -172,9 +243,12 @@ function createInitialState(
     difficulty,
     countries,
     relations,
+    bilateralRelations,
+    diplomaticLog: [],
     alliances: INITIAL_ALLIANCES,
     unResolutions: INITIAL_UN_RESOLUTIONS,
     policies: INITIAL_POLICIES,
+
     activeEventsQueue: [],
     currentEvent: null,
     newsFeed: [
@@ -209,6 +283,9 @@ function createInitialState(
     history: initialHistory,
     turnDebrief: null,
     activeBattleReport: null,
+    territoryControl: Object.fromEntries(Object.keys(countries).map(id => [id, 100])),
+    warStartTurns: {},
+    eventHistory: [],
     tradeState,
     gameOver: false,
     victory: false,
@@ -219,11 +296,71 @@ function createInitialState(
 
 
 export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<GameState>(() => createInitialState('BRA'));
+  const [state, setState] = useState<GameState>(() => {
+    const init = createInitialState('BRA');
+    init.activeAlerts = detectGameAlerts(init);
+    return init;
+  });
   const [selectedTargetCountry, setSelectedTargetCountry] = useState<Country | null>(null);
   const [hasSavedGameSlot, setHasSavedGameSlot] = useState<boolean>(hasSavedGame());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(soundManager.getMuted());
+  const [masterVolume, setMasterVolumeState] = useState<number>(soundManager.getMasterVolume());
+  const [sfxVolume, setSfxVolumeState] = useState<number>(soundManager.getSfxVolume());
+
+  const [saveSlots, setSaveSlots] = useState<SaveSlotMetadata[]>(() => getSaveSlotsList());
+  const [autoSaveFrequency, setAutoSaveFrequencyState] = useState<'every_turn' | 'every_3_turns' | 'every_6_turns' | 'off'>(() => {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem('PAX_NULLA_AUTOSAVE_FREQ');
+      if (saved === 'every_turn' || saved === 'every_3_turns' || saved === 'every_6_turns' || saved === 'off') {
+        return saved;
+      }
+    }
+    return 'every_turn';
+  });
+
+  const [simulationSpeed, setSimulationSpeed] = useState<'1x' | '2x' | '4x' | '8x'>('1x');
+  const [pauseOnCrisis, setPauseOnCrisis] = useState<boolean>(true);
+  const [isFastForwarding, setIsFastForwarding] = useState<boolean>(false);
+  const fastForwardCancelRef = React.useRef<boolean>(false);
+
+  const [isAlertDrawerOpen, setIsAlertDrawerOpen] = useState<boolean>(false);
+  const [isFastForwardModalOpen, setIsFastForwardModalOpen] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('map');
+
+  const [dismissedAlertIds, setDismissedAlertIds] = useState<string[]>([]);
+
+  const activeAlerts = React.useMemo(() => {
+    const rawAlerts = state.activeAlerts || detectGameAlerts(state);
+    return rawAlerts.filter(a => !dismissedAlertIds.includes(a.id));
+  }, [state, dismissedAlertIds]);
+
+  const dismissAlert = useCallback((alertId: string) => {
+    soundManager.playClick();
+    setDismissedAlertIds(prev => [...prev, alertId]);
+  }, []);
+
+  const refreshSaveSlots = useCallback(() => {
+    setSaveSlots(getSaveSlotsList());
+  }, []);
+
+  const setAutoSaveFrequency = useCallback((freq: 'every_turn' | 'every_3_turns' | 'every_6_turns' | 'off') => {
+    setAutoSaveFrequencyState(freq);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('PAX_NULLA_AUTOSAVE_FREQ', freq);
+    }
+  }, []);
+
+  const setMasterVolume = useCallback((val: number) => {
+    soundManager.setMasterVolume(val);
+    setMasterVolumeState(val);
+  }, []);
+
+  const setSfxVolume = useCallback((val: number) => {
+    soundManager.setSfxVolume(val);
+    setSfxVolumeState(val);
+  }, []);
+
 
   const showToast = useCallback((type: ToastMessage['type'], title: string, message: string, iconType?: ToastMessage['iconType']) => {
     const id = `toast_${Date.now()}_${Math.random()}`;
@@ -292,15 +429,37 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
 
-  const nextTurn = () => {
+  const nextTurn = useCallback(() => {
     soundManager.playTurnAdvance();
     setState(prev => {
       const advanced = advanceGameTurn(prev);
       saveGameToStorage(advanced);
+
+      if (autoSaveFrequency !== 'off') {
+        const shouldSave = 
+          autoSaveFrequency === 'every_turn' ||
+          (autoSaveFrequency === 'every_3_turns' && advanced.turnCount % 3 === 0) ||
+          (autoSaveFrequency === 'every_6_turns' && advanced.turnCount % 6 === 0);
+        
+        if (shouldSave) {
+          performAutoSave(advanced);
+        }
+      }
+
+      // Check for newly surfaced critical alerts
+      const alerts = advanced.activeAlerts || detectGameAlerts(advanced);
+      const criticalAlert = alerts.find(a => a.severity === 'critical');
+      if (criticalAlert) {
+        soundManager.playAlert();
+        showToast('error', criticalAlert.title, criticalAlert.message);
+      }
+
       setHasSavedGameSlot(true);
       return advanced;
     });
-  };
+    setSaveSlots(getSaveSlotsList());
+  }, [autoSaveFrequency, showToast]);
+
 
   const updateTaxRates = (taxes: Partial<TaxRates>) => {
     soundManager.playClick();
@@ -365,6 +524,25 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const isEnacted = player.activePolicies.includes(policyId);
 
     if (!isEnacted) {
+      // 1. Validar Estabilidade Mínima Exigida (requiredStability)
+      if (typeof policy.requiredStability === 'number' && player.stability < policy.requiredStability) {
+        showToast('error', 'Estabilidade Insuficiente', `Esta reforma exige estabilidade mínima de ${policy.requiredStability}% (atual: ${player.stability}%).`);
+        return { success: false, message: `Estabilidade nacional insuficiente (${player.stability}% / ${policy.requiredStability}% necessários).` };
+      }
+
+      // 2. Validar Incompatibilidade de Políticas (incompatibleWith)
+      const directIncompatibleId = (policy.incompatibleWith || []).find(id => player.activePolicies.includes(id));
+      const reverseIncompatible = state.policies.find(p => player.activePolicies.includes(p.id) && (p.incompatibleWith || []).includes(policy.id));
+      const conflictingPolicyId = directIncompatibleId || reverseIncompatible?.id;
+
+      if (conflictingPolicyId) {
+        const conflictPolicy = state.policies.find(p => p.id === conflictingPolicyId);
+        const conflictName = conflictPolicy ? conflictPolicy.name : conflictingPolicyId;
+        showToast('error', 'Incompatibilidade Política', `Esta lei entra em conflito direto com "${conflictName}". Revogue a lei conflitante antes.`);
+        return { success: false, message: `Incompatível com a política ativa: "${conflictName}".` };
+      }
+
+      // 3. Validar Custo do Tesouro
       if (player.treasury < policy.upfrontCost) {
         showToast('error', 'Recursos Insuficientes', `Tesouro insuficiente para aprovar esta reforma ($${policy.upfrontCost}B necessários).`);
         return { success: false, message: `Tesouro insuficiente para aprovar esta reforma ($${policy.upfrontCost}B necessários).` };
@@ -380,6 +558,8 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         let newStability = Math.min(100, Math.max(0, p.stability + (eff.stabilityDelta || 0)));
         let newApproval = Math.min(100, Math.max(0, p.approvalRating + (eff.approvalDelta || 0)));
         let newCorruption = Math.min(100, Math.max(0, p.corruption + (eff.corruptionDelta || 0)));
+        let newPressFreedom = Math.min(100, Math.max(0, (p.pressFreedom || 50) + (eff.pressFreedomDelta || 0)));
+        let newCivilLiberties = Math.min(100, Math.max(0, (p.civilLiberties || 50) + (eff.civilLibertiesDelta || 0)));
         let newTreasury = p.treasury - policy.upfrontCost;
 
         const newFactions = { ...p.factions };
@@ -390,6 +570,18 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
               newFactions[key] = {
                 ...newFactions[key],
                 approval: Math.min(100, Math.max(0, newFactions[key].approval + (delta || 0))),
+              };
+            }
+          }
+        }
+
+        if (eff.factionInfluence) {
+          for (const [fKey, delta] of Object.entries(eff.factionInfluence)) {
+            const key = fKey as keyof typeof newFactions;
+            if (newFactions[key]) {
+              newFactions[key] = {
+                ...newFactions[key],
+                influence: Math.min(100, Math.max(10, newFactions[key].influence + (delta || 0))),
               };
             }
           }
@@ -407,6 +599,8 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
               stability: newStability,
               approvalRating: newApproval,
               corruption: newCorruption,
+              pressFreedom: newPressFreedom,
+              civilLiberties: newCivilLiberties,
               treasury: +newTreasury.toFixed(2),
               factions: newFactions,
             },
@@ -417,20 +611,65 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       showToast('success', 'Decreto Promulgado', `Lei "${policy.name}" sancionada com sucesso!`, 'policy');
       return { success: true, message: `Decreto "${policy.name}" promulgado com sucesso!` };
     } else {
+      // Revogação de Política com Reversão Integral dos Efeitos
       setState(prev => {
         const p = prev.countries[prev.playerCountryId];
+        const eff = policy.effects;
+        const newPolicies = p.activePolicies.filter(id => id !== policyId);
+
+        let newGdpGrowth = p.gdpGrowth - (eff.gdpGrowthDelta || 0);
+        let newInflation = Math.max(0.1, p.inflation - (eff.inflationDelta || 0));
+        let newStability = Math.min(100, Math.max(0, p.stability - (eff.stabilityDelta || 0)));
+        let newApproval = Math.min(100, Math.max(0, p.approvalRating - (eff.approvalDelta || 0)));
+        let newCorruption = Math.min(100, Math.max(0, p.corruption - (eff.corruptionDelta || 0)));
+        let newPressFreedom = Math.min(100, Math.max(0, (p.pressFreedom || 50) - (eff.pressFreedomDelta || 0)));
+        let newCivilLiberties = Math.min(100, Math.max(0, (p.civilLiberties || 50) - (eff.civilLibertiesDelta || 0)));
+
+        const newFactions = { ...p.factions };
+        if (eff.factionApproval) {
+          for (const [fKey, delta] of Object.entries(eff.factionApproval)) {
+            const key = fKey as keyof typeof newFactions;
+            if (newFactions[key]) {
+              newFactions[key] = {
+                ...newFactions[key],
+                approval: Math.min(100, Math.max(0, newFactions[key].approval - (delta || 0))),
+              };
+            }
+          }
+        }
+
+        if (eff.factionInfluence) {
+          for (const [fKey, delta] of Object.entries(eff.factionInfluence)) {
+            const key = fKey as keyof typeof newFactions;
+            if (newFactions[key]) {
+              newFactions[key] = {
+                ...newFactions[key],
+                influence: Math.min(100, Math.max(10, newFactions[key].influence - (delta || 0))),
+              };
+            }
+          }
+        }
+
         return {
           ...prev,
           countries: {
             ...prev.countries,
             [prev.playerCountryId]: {
               ...p,
-              activePolicies: p.activePolicies.filter(id => id !== policyId),
+              activePolicies: newPolicies,
+              gdpGrowth: +newGdpGrowth.toFixed(2),
+              inflation: +newInflation.toFixed(2),
+              stability: newStability,
+              approvalRating: newApproval,
+              corruption: newCorruption,
+              pressFreedom: newPressFreedom,
+              civilLiberties: newCivilLiberties,
+              factions: newFactions,
             },
           },
         };
       });
-      showToast('warning', 'Lei Revogada', `Política "${policy.name}" revogada pelo Executivo.`);
+      showToast('warning', 'Lei Revogada', `Política "${policy.name}" revogada e seus efeitos foram revertidos.`);
       return { success: true, message: `Política "${policy.name}" revogada pelo governo.` };
     }
   };
@@ -441,16 +680,46 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (!player || !target) return { success: false, message: 'País de destino inválido.' };
 
     const currentRelation = state.relations[player.id]?.[target.id] ?? 0;
-    const result = executeDiplomaticAction(action, player, target, currentRelation, state.alliances);
+    const dateLabel = `${state.gameDate.month}/${state.gameDate.year}`;
+    const result = executeDiplomaticAction(
+      action,
+      player,
+      target,
+      currentRelation,
+      state.alliances,
+      state.bilateralRelations,
+      dateLabel
+    );
 
     if (result.success) {
       setState(prev => {
+        let updatedCountries = {
+          ...prev.countries,
+          [player.id]: result.updatedPlayerCountry,
+          [target.id]: result.updatedTargetCountry,
+        };
+
         const newRelations = { ...prev.relations };
         if (!newRelations[player.id]) newRelations[player.id] = {};
         if (!newRelations[target.id]) newRelations[target.id] = {};
-
         newRelations[player.id][target.id] = result.newRelationScore;
         newRelations[target.id][player.id] = result.newRelationScore;
+
+        const newBilateral = prev.bilateralRelations ? { ...prev.bilateralRelations } : initializeBilateralRelations(prev.countries, newRelations);
+        if (result.updatedBilateralRelation) {
+          if (!newBilateral[player.id]) newBilateral[player.id] = {};
+          if (!newBilateral[target.id]) newBilateral[target.id] = {};
+          newBilateral[player.id][target.id] = { ...result.updatedBilateralRelation };
+          newBilateral[target.id][player.id] = {
+            ...result.updatedBilateralRelation,
+            targetId: player.id,
+          };
+        }
+
+        const newDiplomaticLog = [...(prev.diplomaticLog || [])];
+        if (result.logEntry) {
+          newDiplomaticLog.unshift(result.logEntry);
+        }
 
         const newNews = [...prev.newsFeed];
         if (result.newsHeadline) {
@@ -465,14 +734,37 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           });
         }
 
+        // Trigger Collective Defense if player declares war on a defender with defensive alliances or pacts
+        if (action === 'DECLARE_WAR') {
+          const cdResult = triggerCollectiveDefense(
+            player.id,
+            target.id,
+            updatedCountries,
+            prev.alliances,
+            newBilateral
+          );
+          updatedCountries = cdResult.updatedCountries;
+          for (const alert of cdResult.alerts) {
+            newNews.unshift({
+              id: `news_cd_${Date.now()}_${Math.random()}`,
+              month: prev.gameDate.month,
+              year: prev.gameDate.year,
+              headline: alert,
+              category: 'Guerra',
+              importance: 'Crítica',
+            });
+          }
+          if (cdResult.logEntries.length > 0) {
+            newDiplomaticLog.unshift(...cdResult.logEntries);
+          }
+        }
+
         return {
           ...prev,
-          countries: {
-            ...prev.countries,
-            [player.id]: result.updatedPlayerCountry,
-            [target.id]: result.updatedTargetCountry,
-          },
+          countries: updatedCountries,
           relations: newRelations,
+          bilateralRelations: newBilateral,
+          diplomaticLog: newDiplomaticLog,
           newsFeed: newNews,
         };
       });
@@ -494,11 +786,65 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return { success: result.success, message: result.message };
   };
 
-  const buyMilitaryUnit = (unitType: 'division' | 'airWing' | 'navalFleet' | 'submarine' | 'carrier' | 'airDefense' | 'cyber') => {
+  const joinAlliance = (allianceId: string): { success: boolean; message: string } => {
+    const result = requestJoinAlliance(
+      allianceId,
+      state.playerCountryId,
+      state.alliances,
+      state.countries,
+      state.relations
+    );
+
+    if (result.success) {
+      setState(prev => {
+        const newDiplomaticLog = [...(prev.diplomaticLog || [])];
+        if (result.logEntry) newDiplomaticLog.unshift(result.logEntry);
+        return {
+          ...prev,
+          alliances: result.updatedAlliances,
+          countries: result.updatedCountries,
+          diplomaticLog: newDiplomaticLog,
+        };
+      });
+      showToast('success', 'Adesão Ratificada', result.message, 'treaty');
+    } else {
+      showToast('error', 'Adesão Negada', result.message);
+    }
+    return { success: result.success, message: result.message };
+  };
+
+  const leaveAlliance = (allianceId: string): { success: boolean; message: string } => {
+    const result = requestLeaveAlliance(
+      allianceId,
+      state.playerCountryId,
+      state.alliances,
+      state.countries
+    );
+
+    if (result.success) {
+      setState(prev => {
+        const newDiplomaticLog = [...(prev.diplomaticLog || [])];
+        if (result.logEntry) newDiplomaticLog.unshift(result.logEntry);
+        return {
+          ...prev,
+          alliances: result.updatedAlliances,
+          countries: result.updatedCountries,
+          diplomaticLog: newDiplomaticLog,
+        };
+      });
+      showToast('warning', 'Desfiliação Concluída', result.message);
+    } else {
+      showToast('error', 'Erro ao Desfiliar', result.message);
+    }
+    return { success: result.success, message: result.message };
+  };
+
+
+  const orderMilitaryUnit = (unitType: MilitaryUnitType) => {
     const player = state.countries[state.playerCountryId];
     if (!player) return { success: false, message: 'Jogador inválido.' };
 
-    const result = procureMilitaryUnit(player, unitType);
+    const result = orderMilitaryProcurement(player, unitType, state.turnCount);
     if (result.success) {
       setState(prev => ({
         ...prev,
@@ -507,9 +853,132 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           [prev.playerCountryId]: result.updatedCountry,
         },
       }));
-      showToast('success', 'Aquisição Concluída', result.message, 'war');
+      showToast('success', 'Contrato Militar Firmado', result.message, 'war');
     } else {
       showToast('error', 'Contrato Negado', result.message);
+    }
+    return { success: result.success, message: result.message };
+  };
+
+  const cancelMilitaryContract = (contractId: string) => {
+    const player = state.countries[state.playerCountryId];
+    if (!player) return { success: false, message: 'Jogador inválido.' };
+
+    const result = cancelMilitaryProcurement(player, contractId);
+    if (result.success) {
+      setState(prev => ({
+        ...prev,
+        countries: {
+          ...prev.countries,
+          [prev.playerCountryId]: result.updatedCountry,
+        },
+      }));
+      showToast('warning', 'Contrato Cancelado', result.message);
+    } else {
+      showToast('error', 'Erro ao Cancelar', result.message);
+    }
+    return { success: result.success, message: result.message };
+  };
+
+  const buyMilitaryUnit = (unitType: MilitaryUnitType) => {
+    return orderMilitaryUnit(unitType);
+  };
+
+  const setMilitaryDoctrine = (doctrine: Country['armedForces']['doctrine']) => {
+    soundManager.playClick();
+    setState(prev => {
+      const player = prev.countries[prev.playerCountryId];
+      if (!player) return prev;
+      return {
+        ...prev,
+        countries: {
+          ...prev.countries,
+          [prev.playerCountryId]: {
+            ...player,
+            armedForces: {
+              ...player.armedForces,
+              doctrine,
+            },
+          },
+        },
+      };
+    });
+    showToast('info', 'Doutrina Militar Reestruturada', `Nova diretriz estratégica das Forças Armadas: ${doctrine}.`);
+  };
+
+  const setNuclearDoctrine = (doctrine: 'NFU' | 'MAD' | 'PREEMPTIVE') => {
+    soundManager.playClick();
+    setState(prev => {
+      const player = prev.countries[prev.playerCountryId];
+      if (!player) return prev;
+      return {
+        ...prev,
+        countries: {
+          ...prev.countries,
+          [prev.playerCountryId]: {
+            ...player,
+            armedForces: {
+              ...player.armedForces,
+              nuclearDoctrine: doctrine,
+            },
+          },
+        },
+      };
+    });
+    const label = doctrine === 'NFU' ? 'Não Primeiro Uso (NFU)' : doctrine === 'MAD' ? 'Destruição Mútua Assegurada (MAD)' : 'Ataque Preventivo';
+    showToast('warning', 'Doutrina Nuclear Atualizada', `Diretriz da Tríade Nuclear definida para: ${label}.`);
+  };
+
+  const launchNuclearStrike = (targetId: string, strikeType: 'TACTICAL' | 'STRATEGIC') => {
+    const player = state.countries[state.playerCountryId];
+    const target = state.countries[targetId];
+    if (!player || !target) return { success: false, message: 'Alvo ou atacante inválido.' };
+
+    if (player.armedForces.nuclearWarheads <= 0) {
+      showToast('error', 'Sem Ogivas', 'Sua nação não possui ogivas nucleares operacionais.');
+      return { success: false, message: 'Sem ogivas nucleares disponíveis.' };
+    }
+
+    soundManager.playWarning();
+    const result = executeNuclearStrike(player, target, strikeType);
+    if (result.success) {
+      setState(prev => {
+        const newRelations = { ...prev.relations };
+        for (const cId of Object.keys(prev.countries)) {
+          if (cId !== player.id) {
+            if (!newRelations[cId]) newRelations[cId] = {};
+            newRelations[cId][player.id] = -100;
+            if (!newRelations[player.id]) newRelations[player.id] = {};
+            newRelations[player.id][cId] = Math.max(-100, (newRelations[player.id][cId] || 0) - 50);
+          }
+        }
+
+        const newNews = [...prev.newsFeed];
+        newNews.unshift({
+          id: `news_nuc_${Date.now()}`,
+          month: prev.gameDate.month,
+          year: prev.gameDate.year,
+          headline: result.newsHeadline,
+          countryId: targetId,
+          category: 'Guerra',
+          importance: 'Crítica',
+        });
+
+        return {
+          ...prev,
+          countries: {
+            ...prev.countries,
+            [player.id]: result.updatedAttacker,
+            [target.id]: result.updatedTarget,
+          },
+          relations: newRelations,
+          newsFeed: newNews,
+        };
+      });
+
+      showToast('error', result.secondStrikeExecuted ? 'Guerra Nuclear Total (MAD)' : 'Ataque Nuclear Concluído', result.message, 'war');
+    } else {
+      showToast('error', 'Ordem Cancelada', result.message);
     }
     return { success: result.success, message: result.message };
   };
@@ -574,11 +1043,24 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           if (newFactions[key]) {
             newFactions[key] = {
               ...newFactions[key],
-              approval: Math.min(100, Math.max(0, newFactions[key].approval + (delta || 0))),
+              approval: Math.min(100, Math.max(0, newFactions[key].approval + (Number(delta) || 0))),
             };
           }
         }
       }
+
+      if (eff.factionInfluenceDelta) {
+        for (const [fKey, delta] of Object.entries(eff.factionInfluenceDelta)) {
+          const key = fKey as keyof typeof newFactions;
+          if (newFactions[key]) {
+            newFactions[key] = {
+              ...newFactions[key],
+              influence: Math.min(100, Math.max(10, newFactions[key].influence + (Number(delta) || 0))),
+            };
+          }
+        }
+      }
+
 
       const newRelations = { ...prev.relations };
       if (eff.relationsDelta) {
@@ -605,6 +1087,14 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         });
       }
 
+      const newArmedForces = { ...player.armedForces };
+      if (eff.readinessDelta) {
+        newArmedForces.readiness = Math.min(100, Math.max(0, newArmedForces.readiness + eff.readinessDelta));
+      }
+      if (eff.militaryCasualties) {
+        newArmedForces.activePersonnel = Math.max(1000, newArmedForces.activePersonnel - eff.militaryCasualties);
+      }
+
       return {
         ...prev,
         currentEvent: null,
@@ -620,6 +1110,7 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             inflation: newInflation,
             defcon: newDefcon,
             factions: newFactions,
+            armedForces: newArmedForces,
           },
         },
         relations: newRelations,
@@ -677,6 +1168,27 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       showToast('success', 'Tratado Comercial Ratificado', res.message, 'treaty');
     } else {
       showToast('error', 'Acordo Rejeitado', res.message);
+    }
+    return { success: res.success, message: res.message };
+  };
+
+  const renegotiateBilateralTrade = (
+    dealId: string,
+    updates: {
+      monthlyAmount?: number;
+      agreedPricePerUnit?: number;
+      currency?: TradeCurrency;
+      durationMonths?: number;
+      isAutoRenew?: boolean;
+    }
+  ) => {
+    soundManager.playClick();
+    const res = engineRenegotiateTradeDeal(state, dealId, updates);
+    if (res.success) {
+      setState(res.updatedState);
+      showToast('success', 'Tratado Comercial Renegociado', res.message, 'treaty');
+    } else {
+      showToast('error', 'Renegociação Rejeitada', res.message);
     }
     return { success: res.success, message: res.message };
   };
@@ -821,7 +1333,7 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       showToast('success', 'Save Importado', `Jogo carregado com sucesso! Nação: ${loaded.countries[loaded.playerCountryId]?.name || 'N/A'}.`);
       return true;
     } catch {
-      showToast('error', 'Falha ao Importar', 'O arquivo selecionado não é um save válido de Realpolitik.');
+      showToast('error', 'Falha ao Importar', 'O arquivo selecionado não é um save válido de Pax Nulla.');
       return false;
     }
   };
@@ -829,6 +1341,7 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const saveGame = (): boolean => {
     const success = saveGameToStorage(state);
     if (success) {
+      refreshSaveSlots();
       setHasSavedGameSlot(true);
       showToast('success', 'Jogo Salvo', 'Estado da simulação gravado com sucesso no navegador.');
     } else {
@@ -848,9 +1361,147 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return false;
   };
 
+  const saveToSlot = useCallback((slotId: string, customName?: string): boolean => {
+    soundManager.playClick();
+    const success = saveGameToSlot(slotId, customName, state);
+    if (success) {
+      refreshSaveSlots();
+      setHasSavedGameSlot(true);
+      showToast('success', 'Jogo Salvo', `Partida gravada no slot "${customName || slotId}".`);
+    } else {
+      showToast('error', 'Falha ao Salvar', 'Não foi possível gravar no slot especificado.');
+    }
+    return success;
+  }, [state, refreshSaveSlots, showToast]);
+
+  const loadFromSlot = useCallback((slotId: string): boolean => {
+    soundManager.playClick();
+    const loaded = loadGameFromSlot(slotId);
+    if (loaded) {
+      setState(loaded);
+      setHasSavedGameSlot(true);
+      showToast('success', 'Partida Carregada', `Retomando mandato de ${loaded.countries[loaded.playerCountryId]?.name || 'seu país'}.`);
+      return true;
+    }
+    showToast('error', 'Erro ao Carregar', 'Slot corrompido ou inexistente.');
+    return false;
+  }, [showToast]);
+
+  const deleteSlot = useCallback((slotId: string): boolean => {
+    soundManager.playClick();
+    const success = deleteSaveSlot(slotId);
+    if (success) {
+      refreshSaveSlots();
+      showToast('info', 'Slot Removido', `O arquivo do slot ${slotId} foi excluído.`);
+    }
+    return success;
+  }, [refreshSaveSlots, showToast]);
+
+  const quickSave = useCallback((): boolean => {
+    soundManager.playClick();
+    const success = performQuickSave(state);
+    if (success) {
+      refreshSaveSlots();
+      setHasSavedGameSlot(true);
+      showToast('success', 'Quicksave Efetuado', `Partida salva rapidamente (Turno #${state.turnCount}).`);
+    } else {
+      showToast('error', 'Erro no Quicksave', 'Falha ao salvar partida.');
+    }
+    return success;
+  }, [state, refreshSaveSlots, showToast]);
+
+  const quickLoad = useCallback((): boolean => {
+    soundManager.playClick();
+    const loaded = loadQuickSave();
+    if (loaded) {
+      setState(loaded);
+      showToast('success', 'Quickload Concluído', `Partida retomada no turno #${loaded.turnCount}.`);
+      return true;
+    }
+    showToast('warning', 'Sem Quicksave', 'Nenhum salvamento rápido anterior encontrado.');
+    return false;
+  }, [showToast]);
+
+  const fastForwardTurns = async (
+    months: number, 
+    onProgress?: (current: number, total: number) => void, 
+    untilEvent: boolean = false
+  ): Promise<{ turnsAdvanced: number; stoppedEarly: boolean; reason?: string }> => {
+    setIsFastForwarding(true);
+    fastForwardCancelRef.current = false;
+
+    let currentState = state;
+    let count = 0;
+    let stopReason: string | undefined;
+
+    for (let i = 0; i < months; i++) {
+      if (fastForwardCancelRef.current) {
+        stopReason = 'Simulação interrompida manualmente pelo jogador.';
+        break;
+      }
+
+      currentState = advanceGameTurn(currentState);
+      count++;
+      onProgress?.(count, months);
+
+      // Check safety pause conditions
+      const playerCountry = currentState.countries[currentState.playerCountryId];
+      if (currentState.gameOver || currentState.victory) {
+        stopReason = currentState.endGameReason || 'Fim da simulação atingido.';
+        break;
+      }
+      if (currentState.currentEvent) {
+        stopReason = `Crise Geopolítica: "${currentState.currentEvent.title}".`;
+        break;
+      }
+      if (playerCountry) {
+        if (playerCountry.treasury <= 0) {
+          stopReason = 'Alerta de Tesouro Esgotado: Reservas líquidas chegaram a zero!';
+          break;
+        }
+        if (playerCountry.stability <= 20) {
+          stopReason = 'Alerta Crítico de Estabilidade: Risco imediato de golpe ou revolução!';
+          break;
+        }
+        if (playerCountry.electionInMonths === 48) {
+          stopReason = 'Pleito Eleitoral Realizado: Nova legislatura/mandato iniciado.';
+          break;
+        }
+      }
+
+      if (untilEvent && i >= 1 && (currentState.currentEvent || (playerCountry && playerCountry.electionInMonths && playerCountry.electionInMonths <= 1))) {
+        stopReason = 'Ponto de decisão eleitoral ou crise detectado.';
+        break;
+      }
+
+      // Small yield to let React render progress
+      await new Promise(res => setTimeout(res, 40));
+    }
+
+    setState(currentState);
+    if (autoSaveFrequency !== 'off') {
+      performAutoSave(currentState);
+    }
+    refreshSaveSlots();
+    setIsFastForwarding(false);
+
+    return {
+      turnsAdvanced: count,
+      stoppedEarly: Boolean(stopReason),
+      reason: stopReason,
+    };
+  };
+
+  const stopFastForward = useCallback(() => {
+    fastForwardCancelRef.current = true;
+    setIsFastForwarding(false);
+  }, []);
+
   const resetGame = () => {
     soundManager.playClick();
-    setState(createInitialState('BRA'));
+    const init = createInitialState('BRA');
+    init.activeAlerts = detectGameAlerts(init);
+    setState(init);
     showToast('info', 'Reiniciando', 'Selecione uma nova nação para governar.');
   };
 
@@ -865,10 +1516,18 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         updateInterestRate,
         togglePolicy,
         triggerDiplomaticAction,
+        joinAlliance,
+        leaveAlliance,
         voteUNResolution,
         proposeUNResolution,
+
         dismissBattleReport,
         buyMilitaryUnit,
+        orderMilitaryUnit,
+        cancelMilitaryContract,
+        setMilitaryDoctrine,
+        setNuclearDoctrine,
+        launchNuclearStrike,
         setDefcon,
         setMobilization,
         handleEventChoice,
@@ -877,6 +1536,7 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         buySpotResource,
         sellSpotResource,
         proposeBilateralTrade,
+        renegotiateBilateralTrade,
         cancelBilateralTrade,
         toggleCommodityEmbargo,
         updateChokepointStatus,
@@ -894,6 +1554,34 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         showToast,
         isAudioMuted,
         toggleAudioMute,
+        activeAlerts,
+        dismissAlert,
+        saveSlots,
+        refreshSaveSlots,
+        saveToSlot,
+        loadFromSlot,
+        deleteSlot,
+        quickSave,
+        quickLoad,
+        autoSaveFrequency,
+        setAutoSaveFrequency,
+        simulationSpeed,
+        setSimulationSpeed,
+        pauseOnCrisis,
+        setPauseOnCrisis,
+        isFastForwarding,
+        fastForwardTurns,
+        stopFastForward,
+        isAlertDrawerOpen,
+        setIsAlertDrawerOpen,
+        isFastForwardModalOpen,
+        setIsFastForwardModalOpen,
+        masterVolume,
+        setMasterVolume,
+        sfxVolume,
+        setSfxVolume,
+        activeTab,
+        setActiveTab,
       }}
     >
       {children}
@@ -902,9 +1590,9 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   );
 };
 
+
 export const useGame = () => {
   const context = useContext(GameContext);
   if (!context) throw new Error('useGame deve ser usado dentro de GameProvider');
   return context;
 };
-

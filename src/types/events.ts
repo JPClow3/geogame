@@ -28,6 +28,14 @@ export interface EventEffect {
     conservatives?: number;
     bureaucracy?: number;
   };
+  factionInfluenceDelta?: {
+    oligarchs?: number;
+    workers?: number;
+    military?: number;
+    youth?: number;
+    conservatives?: number;
+    bureaucracy?: number;
+  };
   newsHeadline?: string;
   militaryCasualties?: number;
   readinessDelta?: number;

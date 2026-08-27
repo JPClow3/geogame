@@ -49,6 +49,28 @@ export interface CountryFactions {
   bureaucracy: FactionState;   // Serviço Público & Mídia Estatal
 }
 
+export type MilitaryUnitType =
+  | 'division'
+  | 'airWing'
+  | 'navalFleet'
+  | 'submarine'
+  | 'carrier'
+  | 'airDefense'
+  | 'cyber';
+
+export interface MilitaryProcurementContract {
+  id: string;
+  countryId: string;
+  unitType: MilitaryUnitType;
+  name: string;
+  costTreasury: number;
+  costBudgetAnnual: number;
+  totalMonths: number;
+  monthsRemaining: number;
+  quantity: number;
+  orderedTurn?: number;
+}
+
 export interface ArmedForces {
   activePersonnel: number;    // Efetivo ativo
   reservePersonnel: number;   // Reservistas
@@ -60,6 +82,7 @@ export interface ArmedForces {
   airDefenseLevel: number;    // 1 a 5 (defesa antiaérea multicamada)
   nuclearWarheads: number;    // Ogivas nucleares operacionais
   nuclearStatus: NuclearStatus;
+  nuclearDoctrine?: 'NFU' | 'MAD' | 'PREEMPTIVE';
   cyberPower: number;         // 1 a 100
   readiness: number;          // 0 a 100 (% prontidão de combate)
   doctrine: 'Defensiva' | 'Projeção Global' | 'Dissuasão Nuclear' | 'Guerra Híbrida';
@@ -123,6 +146,7 @@ export interface Country {
 
   // Forças Armadas & Defesa
   armedForces: ArmedForces;
+  militaryProcurementQueue?: MilitaryProcurementContract[];
   defcon: 1 | 2 | 3 | 4 | 5;  // 1 = Guerra Nuclear Iminente, 5 = Paz Normal
   mobilization: MobilizationLevel;
   warExhaustion: number;      // 0 a 100

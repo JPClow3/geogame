@@ -18,8 +18,77 @@ import { WarResolutionModal } from './components/modals/WarResolutionModal';
 import { EndGameModal } from './components/modals/EndGameModal';
 
 const GameInterface: React.FC = () => {
-  const { state } = useGame();
-  const [activeTab, setActiveTab] = useState<ActiveTab>('map');
+  const { 
+    state, 
+    nextTurn, 
+    quickSave, 
+    quickLoad, 
+    isAlertDrawerOpen, 
+    setIsAlertDrawerOpen,
+    activeTab, 
+    setActiveTab,
+    setDefcon 
+  } = useGame();
+
+  // Listener global de atalhos de teclado
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignorar se o usuário estiver digitando em um input, textarea ou select
+      const target = e.target as HTMLElement;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
+        return;
+      }
+
+      // Quicksave: Ctrl+S ou F5
+      if ((e.ctrlKey && e.key.toLowerCase() === 's') || e.key === 'F5') {
+        e.preventDefault();
+        quickSave();
+        return;
+      }
+
+      // Quickload: F9
+      if (e.key === 'F9') {
+        e.preventDefault();
+        quickLoad();
+        return;
+      }
+
+      // Abrir/Fechar Central de Alertas: Tecla A
+      if (e.key.toLowerCase() === 'a' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        setIsAlertDrawerOpen(!isAlertDrawerOpen);
+        return;
+      }
+
+      // Avançar Turno: Barra de Espaço
+      if (e.code === 'Space' && !e.shiftKey && !e.ctrlKey) {
+        e.preventDefault();
+        nextTurn();
+        return;
+      }
+
+      // Atalhos de Navegação por Dígitos 1 a 8
+      if (['1', '2', '3', '4', '5', '6', '7', '8'].includes(e.key) && !e.ctrlKey && !e.altKey) {
+        const tabMap: Record<string, ActiveTab> = {
+          '1': 'map',
+          '2': 'overview',
+          '3': 'economy',
+          '4': 'trade',
+          '5': 'diplomacy',
+          '6': 'military',
+          '7': 'politics',
+          '8': 'intel',
+        };
+        const next = tabMap[e.key];
+        if (next) {
+          setActiveTab(next);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [nextTurn, quickSave, quickLoad, isAlertDrawerOpen, setIsAlertDrawerOpen, setActiveTab]);
 
   if (!state.isStarted) {
     return <CountrySelectView />;
@@ -57,6 +126,7 @@ const GameInterface: React.FC = () => {
     </div>
   );
 };
+
 
 
 export function App() {

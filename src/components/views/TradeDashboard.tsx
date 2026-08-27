@@ -27,8 +27,11 @@ import {
 import { CommodityId, TradeCurrency } from '../../types/trade';
 import { COMMODITIES_CATALOG } from '../../data/commodities';
 import { soundManager } from '../../utils/audio';
-
-
+import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { Tabs } from '../ui/Tabs';
+import { Slider } from '../ui/Slider';
 
 const COMMODITY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Flame,
@@ -107,16 +110,23 @@ export const TradeDashboard: React.FC = () => {
     proposeBilateralTrade(dealPartnerId, dealCommodity, dealMonthlyAmount, dealIsImport, finalPrice, dealDurationMonths, dealCurrency);
   };
 
+  const tradeTabs = [
+    { id: 'market', label: 'Bolsa Spot', icon: TrendingUp },
+    { id: 'chokepoints', label: 'Estreitos Navais', icon: Anchor },
+    { id: 'deals', label: 'Tratados & Embargos', icon: Globe2, badge: `${Object.keys(tradeState.activeBilateralDeals).length}` },
+    { id: 'industry', label: 'Megaprojetos', icon: Factory },
+  ];
+
   return (
-    <div className="p-5 space-y-6 overflow-y-auto max-h-[calc(100vh-80px)] custom-scrollbar">
+    <div className="p-4 sm:p-5 space-y-5 overflow-y-auto max-h-[calc(100vh-80px)] custom-scrollbar">
       {/* 1. Header do Painel de Comércio Global & Balança Comercial */}
-      <div className="bg-[#161b22] p-5 rounded-2xl border border-[#30363d] shadow-md flex flex-wrap items-center justify-between gap-4">
+      <Card variant="glass" className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="text-xs text-amber-400 uppercase font-semibold flex items-center gap-1.5 font-mono tracking-wider">
             <Coins className="w-4 h-4 text-amber-400" />
             MINISTÉRIO DO COMÉRCIO EXTERIOR & RECURSOS ESTRATÉGICOS
           </div>
-          <h2 className="text-xl font-bold text-white mt-1 font-sans">
+          <h2 className="text-lg sm:text-xl font-bold text-white mt-1 font-sans">
             Bolsa Global de Commodities & Rotas Marítimas
           </h2>
           <p className="text-xs text-slate-400">
@@ -126,44 +136,44 @@ export const TradeDashboard: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-3">
           {/* Saldo da Balança Comercial */}
-          <div className="bg-[#0d1117] px-4 py-2 rounded-xl border border-[#30363d] text-right">
-            <div className="text-[10px] text-slate-400 uppercase font-semibold">Balança Comercial Líquida</div>
-            <div className={`text-base font-mono font-bold ${netBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+          <div className="bg-[#0d131f] px-3.5 py-2 rounded-xl border border-[#232f42] text-right">
+            <div className="text-[10px] text-slate-400 uppercase font-semibold">Balança Comercial</div>
+            <div className={`text-sm sm:text-base font-mono font-bold tabular-nums ${netBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
               {netBalance >= 0 ? `+$${netBalance.toFixed(2)}B` : `-$${Math.abs(netBalance).toFixed(2)}B`} / mês
             </div>
           </div>
 
           {/* Índice de Frete Marítimo Global */}
-          <div className="bg-[#0d1117] px-4 py-2 rounded-xl border border-[#30363d] text-right">
+          <div className="bg-[#0d131f] px-3.5 py-2 rounded-xl border border-[#232f42] text-right">
             <div className="text-[10px] text-slate-400 uppercase font-semibold flex items-center gap-1 justify-end">
               <Ship className="w-3.5 h-3.5 text-blue-400" />
-              Índice de Frete
+              Frete Global
             </div>
-            <div className={`text-base font-mono font-bold ${freightIndex > 115 ? 'text-rose-400' : freightIndex > 100 ? 'text-amber-400' : 'text-emerald-400'}`}>
+            <div className={`text-sm sm:text-base font-mono font-bold tabular-nums ${freightIndex > 115 ? 'text-rose-400' : freightIndex > 100 ? 'text-amber-400' : 'text-emerald-400'}`}>
               {freightIndex}% {freightIndex > 100 && `(+${freightIndex - 100}%)`}
             </div>
           </div>
 
           {/* Moeda de Liquidação Preferencial */}
-          <div className="bg-[#0d1117] px-3 py-1.5 rounded-xl border border-[#30363d] flex flex-col justify-center">
-            <div className="text-[9px] text-slate-400 uppercase font-semibold">Padrão de Liquidação</div>
-            <div className="flex items-center gap-1 mt-0.5">
+          <div className="bg-[#0d131f] px-3 py-1.5 rounded-xl border border-[#232f42] flex flex-col justify-center">
+            <div className="text-[9px] text-slate-400 uppercase font-semibold">Moeda de Liquidação</div>
+            <div className="flex items-center gap-1 mt-1">
               <button
                 onClick={() => setTradeCurrencyPreference('USD')}
-                className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition ${
+                className={`px-2.5 py-0.5 rounded-lg text-[10px] font-mono font-bold transition cursor-pointer ${
                   player.tradeCurrencyPreference !== 'LOCAL_BRICS'
                     ? 'bg-blue-600 text-white'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-400 hover:text-white bg-[#182233]'
                 }`}
               >
                 USD ($)
               </button>
               <button
                 onClick={() => setTradeCurrencyPreference('LOCAL_BRICS')}
-                className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition ${
+                className={`px-2.5 py-0.5 rounded-lg text-[10px] font-mono font-bold transition cursor-pointer ${
                   player.tradeCurrencyPreference === 'LOCAL_BRICS'
                     ? 'bg-emerald-600 text-white'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-400 hover:text-white bg-[#182233]'
                 }`}
               >
                 BRICS Pay
@@ -171,64 +181,22 @@ export const TradeDashboard: React.FC = () => {
             </div>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* 2. Sub-Navegação em Abas */}
-      <div className="flex items-center gap-2 border-b border-[#30363d] pb-2">
-        <button
-          onClick={() => { soundManager.playClick(); setActiveTab('market'); }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
-            activeTab === 'market'
-              ? 'bg-blue-600 text-white shadow-md'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-[#161b22]'
-          }`}
-        >
-          <TrendingUp className="w-4 h-4" />
-          Bolsa de Commodities & Mercado Spot
-        </button>
+      <Tabs
+        tabs={tradeTabs}
+        activeTab={activeTab}
+        onChange={tabId => setActiveTab(tabId as TradeTab)}
+        variant="segmented"
+      />
 
-        <button
-          onClick={() => { soundManager.playClick(); setActiveTab('chokepoints'); }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
-            activeTab === 'chokepoints'
-              ? 'bg-blue-600 text-white shadow-md'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-[#161b22]'
-          }`}
-        >
-          <Anchor className="w-4 h-4" />
-          Estreitos Marítimos & Interdição Naval
-        </button>
-
-        <button
-          onClick={() => { soundManager.playClick(); setActiveTab('deals'); }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
-            activeTab === 'deals'
-              ? 'bg-blue-600 text-white shadow-md'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-[#161b22]'
-          }`}
-        >
-          <Globe2 className="w-4 h-4" />
-          Tratados Bilaterais & Embargos ({Object.keys(tradeState.activeBilateralDeals).length})
-        </button>
-
-        <button
-          onClick={() => { soundManager.playClick(); setActiveTab('industry'); }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
-            activeTab === 'industry'
-              ? 'bg-blue-600 text-white shadow-md'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-[#161b22]'
-          }`}
-        >
-          <Factory className="w-4 h-4" />
-          Megaprojetos & Autonomia Industrial
-        </button>
-      </div>
 
       {/* ABA 1: BOLSA DE COMMODITIES & MERCADO SPOT */}
       {activeTab === 'market' && (
         <div className="space-y-6">
           {/* Grid de Cards de Commodities */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {commodityList.map(cId => {
               const info = COMMODITIES_CATALOG[cId];
               const market = tradeState.commodityMarkets[cId];
@@ -241,40 +209,36 @@ export const TradeDashboard: React.FC = () => {
                 <div
                   key={cId}
                   onClick={() => { soundManager.playClick(); setSelectedCommodity(cId); }}
-                  className={`bg-[#161b22] p-4 rounded-2xl border transition cursor-pointer flex flex-col justify-between ${
+                  className={`p-4 rounded-2xl border transition-all duration-150 cursor-pointer flex flex-col justify-between ${
                     isSelected
-                      ? 'border-blue-500 shadow-lg shadow-blue-950/40 ring-1 ring-blue-500'
-                      : 'border-[#30363d] hover:border-slate-500'
+                      ? 'bg-[#182233] border-blue-500 shadow-lg shadow-blue-950/40 ring-1 ring-blue-500'
+                      : 'bg-[#121824] border-[#232f42] hover:border-slate-500 hover:bg-[#151e2e]'
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <div 
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-white"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0"
                           style={{ backgroundColor: `${info.color}25`, color: info.color }}
                         >
                           <Icon className="w-4 h-4" />
                         </div>
-                        <div>
-                          <div className="font-bold text-xs text-white leading-tight">{info.name}</div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-xs text-white leading-tight truncate">{info.name}</div>
                           <div className="text-[10px] text-slate-400 font-mono">{info.category}</div>
                         </div>
                       </div>
 
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold font-mono border ${
-                        isSurplus 
-                          ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40' 
-                          : 'bg-rose-950/60 text-rose-300 border-rose-500/40'
-                      }`}>
+                      <Badge variant={isSurplus ? 'success' : 'destructive'} className="font-mono text-[9px] shrink-0">
                         {isSurplus ? 'SUPERÁVIT' : 'DÉFICIT'}
-                      </span>
+                      </Badge>
                     </div>
 
                     {/* Preço Spot e Variação */}
-                    <div className="flex items-baseline justify-between py-1.5 border-b border-[#21262d]">
+                    <div className="flex items-baseline justify-between py-1.5 border-b border-[#232f42]">
                       <span className="text-[11px] text-slate-400">Preço Spot:</span>
-                      <div className="flex items-center gap-1.5 font-mono">
+                      <div className="flex items-center gap-1.5 font-mono tabular-nums">
                         <span className="font-bold text-sm text-white">${market.currentPrice}</span>
                         <span className="text-[10px] text-slate-400">/{info.unit}</span>
                         {market.priceChangePercent !== 0 && (
@@ -293,14 +257,14 @@ export const TradeDashboard: React.FC = () => {
                       <div className="space-y-1 mt-2.5 text-[11px]">
                         <div className="flex justify-between text-slate-300">
                           <span>Produção / Consumo:</span>
-                          <span className="font-mono">{prof.production} / {prof.consumption} un</span>
+                          <span className="font-mono tabular-nums">{prof.production} / {prof.consumption} un</span>
                         </div>
                         <div className="flex justify-between text-slate-300">
                           <span>Reserva Estratégica:</span>
-                          <span className="font-mono font-semibold text-blue-300">{prof.stockpile} / {prof.maxStockpile} un</span>
+                          <span className="font-mono font-semibold text-blue-300 tabular-nums">{prof.stockpile} / {prof.maxStockpile} un</span>
                         </div>
                         {/* Barra de Reserva */}
-                        <div className="w-full h-1.5 bg-[#0d1117] rounded-full overflow-hidden mt-1">
+                        <div className="w-full h-1.5 bg-[#0d131f] rounded-full overflow-hidden mt-1">
                           <div 
                             className="h-full rounded-full transition-all"
                             style={{ 
@@ -313,9 +277,9 @@ export const TradeDashboard: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="mt-3 pt-2 border-t border-[#21262d] flex justify-between items-center text-[10px] text-slate-400">
-                    <span>Impacto: {info.strategicImportance}</span>
-                    <span className="text-blue-400 font-semibold hover:underline">Negociar Spot →</span>
+                  <div className="mt-3 pt-2 border-t border-[#232f42] flex justify-between items-center text-[10px] text-slate-400">
+                    <span className="truncate max-w-[140px]">Impacto: {info.strategicImportance}</span>
+                    <span className="text-cyan-400 font-semibold hover:underline shrink-0 ml-1">Negociar Spot →</span>
                   </div>
                 </div>
               );
@@ -324,12 +288,12 @@ export const TradeDashboard: React.FC = () => {
 
           {/* Terminal de Negociação Spot & Dossiê do Recurso Selecionado */}
           {activeMarket && activeProfile && (
-            <div className="bg-[#161b22] p-5 rounded-2xl border border-blue-500/40 shadow-lg grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <Card variant="glass" className="p-4 sm:p-5 border-blue-500/40 shadow-lg grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Coluna Esquerda: Informações e Impactos do Recurso */}
               <div className="lg:col-span-6 space-y-3">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <div 
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-white"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0"
                     style={{ backgroundColor: `${COMMODITIES_CATALOG[selectedCommodity].color}30`, color: COMMODITIES_CATALOG[selectedCommodity].color }}
                   >
                     {React.createElement(COMMODITY_ICONS[COMMODITIES_CATALOG[selectedCommodity].iconName] || Coins, { className: 'w-4 h-4' })}
@@ -340,13 +304,13 @@ export const TradeDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="bg-[#0d1117] p-3 rounded-xl border border-[#30363d] text-xs space-y-1.5">
+                <div className="bg-[#0d131f] p-3 rounded-xl border border-[#232f42] text-xs space-y-1">
                   <div className="text-slate-400 font-semibold uppercase text-[10px]">Alerta de Vulnerabilidade & Risco Estratégico</div>
                   <p className="text-amber-300 leading-relaxed text-[11px]">{COMMODITIES_CATALOG[selectedCommodity].impactDescription}</p>
                 </div>
 
                 {/* Histórico Recente de Preços (Últimos 6 meses) */}
-                <div className="bg-[#0d1117] p-3 rounded-xl border border-[#30363d]">
+                <div className="bg-[#0d131f] p-3 rounded-xl border border-[#232f42]">
                   <div className="text-[10px] text-slate-400 font-semibold uppercase mb-2">Evolução do Preço Spot (Últimos Meses)</div>
                   <div className="flex items-end gap-2 h-16 pt-2">
                     {activeMarket.priceHistory.slice(-6).map((h, idx) => (
@@ -355,7 +319,7 @@ export const TradeDashboard: React.FC = () => {
                           className="w-full bg-blue-500/70 hover:bg-blue-400 rounded-t transition"
                           style={{ height: `${Math.min(100, Math.max(15, (h.price / (activeMarket.basePrice * 1.5)) * 100))}%` }}
                         />
-                        <span className="text-[9px] font-mono text-slate-400">${h.price}</span>
+                        <span className="text-[9px] font-mono text-slate-400 tabular-nums">${h.price}</span>
                       </div>
                     ))}
                   </div>
@@ -363,80 +327,88 @@ export const TradeDashboard: React.FC = () => {
               </div>
 
               {/* Coluna Direita: Painel de Compra/Venda Spot */}
-              <div className="lg:col-span-6 bg-[#0d1117] p-5 rounded-xl border border-[#30363d] flex flex-col justify-between">
+              <div className="lg:col-span-6 bg-[#0d131f] p-4 sm:p-5 rounded-xl border border-[#232f42] flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between mb-4 border-b border-[#30363d] pb-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Mecanismo de Negociação Spot</span>
-                    <div className="flex items-center gap-2">
-                      <button
+                  <div className="flex items-center justify-between mb-4 border-b border-[#232f42] pb-2.5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Terminal Spot</span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="xs"
+                        variant={tradeAction === 'buy' ? 'glow' : 'ghost'}
                         onClick={() => setTradeAction('buy')}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                          tradeAction === 'buy' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
-                        }`}
                       >
                         Comprar (Estocar)
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant={tradeAction === 'sell' ? 'success' : 'ghost'}
                         onClick={() => setTradeAction('sell')}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                          tradeAction === 'sell' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'
-                        }`}
                       >
                         Vender (Liquidar)
-                      </button>
+                      </Button>
                     </div>
                   </div>
 
                   <div className="space-y-4">
-                    <div>
-                      <div className="flex justify-between text-xs mb-1.5">
-                        <span className="text-slate-300">Volume da Ordem:</span>
-                        <span className="font-mono font-bold text-white">{tradeAmount} unidades</span>
-                      </div>
-                      <input
-                        type="range"
-                        min="5"
-                        max="200"
-                        step="5"
-                        value={tradeAmount}
-                        onChange={e => setTradeAmount(parseInt(e.target.value))}
-                        className="w-full h-1.5 bg-[#21262d] rounded-lg appearance-none cursor-pointer"
-                      />
+                    <Slider
+                      label="Volume da Ordem"
+                      value={tradeAmount}
+                      min={5}
+                      max={200}
+                      step={5}
+                      valueDisplay={`${tradeAmount} unidades`}
+                      accentColor="blue"
+                      onChange={e => setTradeAmount(parseInt(e.target.value) || 0)}
+                    />
+
+
+                    {/* Presets de Volume Rápido */}
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] text-slate-400 mr-1">Rápido:</span>
+                      {[10, 25, 50, 100, 200].map(amt => (
+                        <button
+                          key={amt}
+                          type="button"
+                          onClick={() => setTradeAmount(amt)}
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition cursor-pointer ${
+                            tradeAmount === amt ? 'bg-blue-600 text-white' : 'bg-[#182233] text-slate-300 hover:bg-[#232f42]'
+                          }`}
+                        >
+                          {amt}
+                        </button>
+                      ))}
                     </div>
 
-                    <div className="bg-[#161b22] p-3 rounded-lg border border-[#30363d] space-y-1.5 text-xs">
+                    <div className="bg-[#121824] p-3 rounded-xl border border-[#232f42] space-y-1.5 text-xs">
                       <div className="flex justify-between">
                         <span className="text-slate-400">Preço Spot Unitário:</span>
-                        <span className="font-mono text-white">${activeMarket.currentPrice} / {COMMODITIES_CATALOG[selectedCommodity].unit}</span>
+                        <span className="font-mono text-white tabular-nums">${activeMarket.currentPrice} / {COMMODITIES_CATALOG[selectedCommodity].unit}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-400">Valor Total da Ordem:</span>
-                        <span className="font-mono font-bold text-emerald-400">
+                        <span className="font-mono font-bold text-emerald-400 tabular-nums">
                           ${((tradeAmount * activeMarket.currentPrice) / 1000).toFixed(2)}B
                         </span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-400">Tesouro Disponível:</span>
-                        <span className="font-mono text-white">${player.treasury.toFixed(2)}B</span>
+                        <span className="font-mono text-white tabular-nums">${player.treasury.toFixed(2)}B</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-[#30363d] flex justify-end">
-                  <button
+                <div className="mt-4 pt-3 border-t border-[#232f42]">
+                  <Button
+                    variant={tradeAction === 'buy' ? 'glow' : 'success'}
+                    className="w-full"
                     onClick={handleSpotTrade}
-                    className={`w-full py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition ${
-                      tradeAction === 'buy'
-                        ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-md'
-                        : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md'
-                    }`}
                   >
                     {tradeAction === 'buy' ? `Executar Compra de ${COMMODITIES_CATALOG[selectedCommodity].name}` : `Executar Venda de ${COMMODITIES_CATALOG[selectedCommodity].name}`}
-                  </button>
+                  </Button>
                 </div>
               </div>
-            </div>
+            </Card>
           )}
         </div>
       )}
@@ -451,14 +423,15 @@ export const TradeDashboard: React.FC = () => {
               const hasPlayerPatrol = cp.patrollingNavies[player.id]?.fleets > 0 || cp.patrollingNavies[player.id]?.submarines > 0;
 
               return (
-                <div
+                <Card
                   key={cp.id}
-                  className={`bg-[#161b22] p-5 rounded-2xl border flex flex-col justify-between ${
+                  variant="glass"
+                  className={`p-4 sm:p-5 flex flex-col justify-between ${
                     isBlockaded
                       ? 'border-rose-500/70 bg-rose-950/20'
                       : isHighRisk
                       ? 'border-amber-500/60'
-                      : 'border-[#30363d]'
+                      : ''
                   }`}
                 >
                   <div>
@@ -473,35 +446,28 @@ export const TradeDashboard: React.FC = () => {
 
                       <div className="flex items-center gap-1.5">
                         {hasPlayerPatrol && (
-                          <span className="text-[9px] px-2 py-0.5 rounded-full font-bold font-mono bg-blue-950 text-blue-300 border border-blue-500/40">
+                          <Badge variant="glow" className="font-mono text-[9px]">
                             PATRULHA
-                          </span>
+                          </Badge>
                         )}
-                        <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold font-mono border ${
-                          isBlockaded 
-                            ? 'bg-rose-900 text-rose-200 border-rose-500' 
-                            : isHighRisk
-                            ? 'bg-amber-900 text-amber-200 border-amber-500'
-                            : 'bg-emerald-950 text-emerald-300 border-emerald-500/50'
-                        }`}>
-                          {isBlockaded ? 'BLOQUEADO' : isHighRisk ? 'ALTO RISCO' : 'ABERTO & SEGURO'}
-                        </span>
+                        <Badge variant={isBlockaded ? 'destructive' : isHighRisk ? 'warning' : 'success'} className="font-mono text-[10px]">
+                          {isBlockaded ? 'BLOQUEADO' : isHighRisk ? 'ALTO RISCO' : 'ABERTO'}
+                        </Badge>
                       </div>
                     </div>
 
-
                     <p className="text-xs text-slate-300 leading-relaxed mb-3">{cp.description}</p>
 
-                    <div className="space-y-2 text-xs bg-[#0d1117] p-3 rounded-xl border border-[#21262d]">
+                    <div className="space-y-2 text-xs bg-[#0d131f] p-3 rounded-xl border border-[#232f42]">
                       <div className="flex justify-between">
                         <span className="text-slate-400">Segurança da Navegação:</span>
-                        <span className={`font-mono font-bold ${cp.transitSecurity >= 85 ? 'text-emerald-400' : cp.transitSecurity >= 60 ? 'text-amber-400' : 'text-rose-400'}`}>
+                        <span className={`font-mono font-bold tabular-nums ${cp.transitSecurity >= 85 ? 'text-emerald-400' : cp.transitSecurity >= 60 ? 'text-amber-400' : 'text-rose-400'}`}>
                           {cp.transitSecurity}%
                         </span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-400">Sobrecusto de Desvio:</span>
-                        <span className="font-mono text-amber-300">+{Math.round((cp.reroutingCostMultiplier - 1) * 100)}% frete</span>
+                        <span className="font-mono text-amber-300 tabular-nums">+{Math.round((cp.reroutingCostMultiplier - 1) * 100)}% frete</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-400">Recursos Transportados:</span>
@@ -513,7 +479,7 @@ export const TradeDashboard: React.FC = () => {
                   </div>
 
                   {/* Ações de Desdobramento / Controle */}
-                  <div className="mt-4 pt-3 border-t border-[#30363d] space-y-2">
+                  <div className="mt-4 pt-3 border-t border-[#232f42] space-y-2">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="text-slate-400">Sua Força Destacada:</span>
                       <span className="font-mono text-white font-semibold">
@@ -522,31 +488,29 @@ export const TradeDashboard: React.FC = () => {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 pt-1">
-                      <button
+                      <Button
+                        size="xs"
+                        variant="secondary"
                         onClick={() => {
                           deployChokepointNavalPatrol(cp.id, (cp.patrollingNavies[player.id]?.fleets || 0) + 1, cp.patrollingNavies[player.id]?.submarines || 0);
                         }}
-                        className="py-1.5 px-2 rounded-lg bg-blue-600/80 hover:bg-blue-500 text-white font-bold text-[11px] transition flex items-center justify-center gap-1"
                       >
-                        <Ship className="w-3.5 h-3.5" /> +1 Fragata
-                      </button>
+                        <Ship className="w-3.5 h-3.5 mr-1" /> +1 Fragata
+                      </Button>
 
-                      <button
+                      <Button
+                        size="xs"
+                        variant={isBlockaded ? 'success' : 'destructive'}
                         onClick={() => {
                           const nextStatus = cp.status === 'blockaded' ? 'open' : 'blockaded';
                           updateChokepointStatus(cp.id, nextStatus, cp.transitFeePerUnit);
                         }}
-                        className={`py-1.5 px-2 rounded-lg font-bold text-[11px] transition border ${
-                          isBlockaded
-                            ? 'bg-emerald-900/80 hover:bg-emerald-800 text-emerald-200 border-emerald-500'
-                            : 'bg-rose-950/80 hover:bg-rose-900 text-rose-200 border-rose-500/50'
-                        }`}
                       >
-                        {isBlockaded ? 'Suspender Bloqueio' : 'Impor Bloqueio'}
-                      </button>
+                        {isBlockaded ? 'Suspender' : 'Impor Bloqueio'}
+                      </Button>
                     </div>
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>
@@ -557,14 +521,14 @@ export const TradeDashboard: React.FC = () => {
       {activeTab === 'deals' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Coluna Esquerda: Lista de Acordos Ativos */}
-          <div className="lg:col-span-7 bg-[#161b22] p-5 rounded-2xl border border-[#30363d] shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-[#30363d] pb-3">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                <Globe2 className="w-4 h-4 text-blue-400" />
+          <Card variant="glass" className="lg:col-span-7 p-4 sm:p-5 space-y-4">
+            <CardHeader className="p-0 pb-3 flex flex-row items-center justify-between border-b border-[#232f42]">
+              <CardTitle className="text-xs uppercase tracking-wider text-slate-200 flex items-center gap-2">
+                <Globe2 className="w-4 h-4 text-cyan-400" />
                 Contratos Bilaterais em Vigor
-              </h3>
+              </CardTitle>
               <span className="text-xs font-mono text-slate-400">{Object.keys(tradeState.activeBilateralDeals).length} tratados ativos</span>
-            </div>
+            </CardHeader>
 
             {Object.values(tradeState.activeBilateralDeals).length > 0 ? (
               <div className="space-y-3">
@@ -576,7 +540,7 @@ export const TradeDashboard: React.FC = () => {
                   return (
                     <div
                       key={deal.id}
-                      className="bg-[#0d1117] p-4 rounded-xl border border-[#30363d] flex flex-wrap items-center justify-between gap-3"
+                      className="bg-[#0d131f] p-3.5 rounded-xl border border-[#232f42] flex flex-wrap items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3">
                         <div className={`p-2 rounded-lg ${isPlayerExp ? 'bg-emerald-950 text-emerald-400' : 'bg-blue-950 text-blue-400'}`}>
@@ -585,45 +549,46 @@ export const TradeDashboard: React.FC = () => {
                         <div>
                           <div className="font-bold text-xs text-white flex items-center gap-2">
                             <span>{isPlayerExp ? 'Exportação para' : 'Importação de'} {otherParty?.name || deal.importerId}</span>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#21262d] font-mono">{deal.currency}</span>
+                            <Badge variant="outline" className="font-mono text-[9px]">{deal.currency}</Badge>
                           </div>
                           <div className="text-[11px] text-slate-400 mt-0.5">
                             {deal.monthlyAmount} un/mês de <strong className="text-slate-200">{cInfo?.name}</strong> a ${deal.agreedPricePerUnit}/{cInfo?.unit}
                           </div>
                           <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                            Duração: {deal.remainingMonths} meses restantes ({deal.isAutoRenew ? 'Renovação Automática' : 'Termo Fixo'})
+                            Duração: {deal.remainingMonths} meses ({deal.isAutoRenew ? 'Renovação Auto' : 'Fixo'})
                           </div>
                         </div>
                       </div>
 
-                      <button
+                      <Button
+                        size="xs"
+                        variant="destructive"
                         onClick={() => cancelBilateralTrade(deal.id)}
-                        className="px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-500/40 text-xs font-bold transition"
                       >
                         Rescindir
-                      </button>
+                      </Button>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <div className="p-8 text-center bg-[#0d1117] rounded-xl border border-[#30363d] text-slate-400 text-xs">
+              <div className="p-8 text-center bg-[#0d131f] rounded-xl border border-[#232f42] text-slate-400 text-xs">
                 Nenhum acordo comercial bilateral ativo. Proponha um contrato ao lado!
               </div>
             )}
-          </div>
+          </Card>
 
           {/* Coluna Direita: Formulário de Proposta de Acordo */}
-          <div className="lg:col-span-5 bg-[#161b22] p-5 rounded-2xl border border-[#30363d] shadow-sm space-y-4">
-            <div className="border-b border-[#30363d] pb-3">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+          <Card variant="glass" className="lg:col-span-5 p-4 sm:p-5 space-y-4">
+            <CardHeader className="p-0 pb-3 border-b border-[#232f42]">
+              <CardTitle className="text-xs uppercase tracking-wider text-slate-200 flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-emerald-400" />
                 Negociar Novo Acordo Comercial
-              </h3>
+              </CardTitle>
               <p className="text-[11px] text-slate-400 mt-0.5">
                 Garanta entregas a preços estáveis e fortaleça laços geopolíticos.
               </p>
-            </div>
+            </CardHeader>
 
             <form onSubmit={handleCreateDeal} className="space-y-3.5 text-xs">
               {/* Nação Parceira */}
@@ -632,7 +597,7 @@ export const TradeDashboard: React.FC = () => {
                 <select
                   value={dealPartnerId}
                   onChange={e => setDealPartnerId(e.target.value)}
-                  className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-slate-200 text-xs focus:outline-none focus:border-blue-500"
+                  className="w-full bg-[#0d131f] border border-[#232f42] rounded-lg px-3 py-2 text-slate-200 text-xs focus:outline-none focus:border-blue-500"
                 >
                   {otherCountries.map(c => (
                     <option key={c.id} value={c.id}>
@@ -647,8 +612,8 @@ export const TradeDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setDealIsImport(true)}
-                  className={`py-2 rounded-lg font-bold text-xs border transition ${
-                    dealIsImport ? 'bg-blue-600 text-white border-blue-500' : 'bg-[#0d1117] text-slate-400 border-[#30363d]'
+                  className={`py-2 rounded-lg font-bold text-xs border transition cursor-pointer ${
+                    dealIsImport ? 'bg-blue-600 text-white border-blue-500' : 'bg-[#0d131f] text-slate-400 border-[#232f42]'
                   }`}
                 >
                   Importar (Comprar)
@@ -656,8 +621,8 @@ export const TradeDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setDealIsImport(false)}
-                  className={`py-2 rounded-lg font-bold text-xs border transition ${
-                    !dealIsImport ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-[#0d1117] text-slate-400 border-[#30363d]'
+                  className={`py-2 rounded-lg font-bold text-xs border transition cursor-pointer ${
+                    !dealIsImport ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-[#0d131f] text-slate-400 border-[#232f42]'
                   }`}
                 >
                   Exportar (Vender)
@@ -670,7 +635,7 @@ export const TradeDashboard: React.FC = () => {
                 <select
                   value={dealCommodity}
                   onChange={e => setDealCommodity(e.target.value as CommodityId)}
-                  className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-slate-200 text-xs focus:outline-none focus:border-blue-500"
+                  className="w-full bg-[#0d131f] border border-[#232f42] rounded-lg px-3 py-2 text-slate-200 text-xs focus:outline-none focus:border-blue-500"
                 >
                   {commodityList.map(cId => (
                     <option key={cId} value={cId}>
@@ -681,21 +646,16 @@ export const TradeDashboard: React.FC = () => {
               </div>
 
               {/* Volume Mensal */}
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-slate-300">Volume Mensal:</span>
-                  <span className="font-mono font-bold text-white">{dealMonthlyAmount} un/mês</span>
-                </div>
-                <input
-                  type="range"
-                  min="5"
-                  max="150"
-                  step="5"
-                  value={dealMonthlyAmount}
-                  onChange={e => setDealMonthlyAmount(parseInt(e.target.value))}
-                  className="w-full h-1.5 bg-[#21262d] rounded-lg appearance-none cursor-pointer"
-                />
-              </div>
+              <Slider
+                label="Volume Mensal"
+                value={dealMonthlyAmount}
+                min={5}
+                max={150}
+                step={5}
+                valueDisplay={`${dealMonthlyAmount} un/mês`}
+                variant="blue"
+                onChange={val => setDealMonthlyAmount(val)}
+              />
 
               {/* Duração & Moeda */}
               <div className="grid grid-cols-2 gap-3">
@@ -704,7 +664,7 @@ export const TradeDashboard: React.FC = () => {
                   <select
                     value={dealDurationMonths}
                     onChange={e => setDealDurationMonths(parseInt(e.target.value))}
-                    className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-slate-200 text-xs focus:outline-none"
+                    className="w-full bg-[#0d131f] border border-[#232f42] rounded-lg px-3 py-2 text-slate-200 text-xs focus:outline-none"
                   >
                     <option value={12}>12 Meses (1 Ano)</option>
                     <option value={24}>24 Meses (2 Anos)</option>
@@ -717,7 +677,7 @@ export const TradeDashboard: React.FC = () => {
                   <select
                     value={dealCurrency}
                     onChange={e => setDealCurrency(e.target.value as TradeCurrency)}
-                    className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-slate-200 text-xs focus:outline-none"
+                    className="w-full bg-[#0d131f] border border-[#232f42] rounded-lg px-3 py-2 text-slate-200 text-xs focus:outline-none"
                   >
                     <option value="USD">Dólar USD ($)</option>
                     <option value="LOCAL_BRICS">BRICS Pay</option>
@@ -725,29 +685,24 @@ export const TradeDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider shadow-md transition mt-2"
-              >
+              <Button type="submit" variant="glow" className="w-full mt-2">
                 Ratificar Proposta de Acordo
-              </button>
+              </Button>
             </form>
 
             {/* Gestão de Embargos Estratégicos Específicos */}
-            <div className="pt-4 border-t border-[#30363d] space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Ban className="w-3.5 h-3.5 text-rose-400" />
-                  Embargos & Controle de Exportação
-                </span>
-              </div>
+            <div className="pt-4 border-t border-[#232f42] space-y-3">
+              <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                <Ban className="w-3.5 h-3.5 text-rose-400" />
+                Embargos & Controle de Exportação
+              </span>
 
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <select
                     value={embargoCountryId}
                     onChange={e => setEmbargoCountryId(e.target.value)}
-                    className="bg-[#0d1117] border border-[#30363d] rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none"
+                    className="bg-[#0d131f] border border-[#232f42] rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none"
                   >
                     {otherCountries.map(c => (
                       <option key={c.id} value={c.id}>{c.name}</option>
@@ -757,7 +712,7 @@ export const TradeDashboard: React.FC = () => {
                   <select
                     value={embargoCommodity}
                     onChange={e => setEmbargoCommodity(e.target.value as CommodityId)}
-                    className="bg-[#0d1117] border border-[#30363d] rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none"
+                    className="bg-[#0d131f] border border-[#232f42] rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none"
                   >
                     {commodityList.map(cId => (
                       <option key={cId} value={cId}>{COMMODITIES_CATALOG[cId].name.split(' ')[0]}</option>
@@ -770,38 +725,35 @@ export const TradeDashboard: React.FC = () => {
                     e => e.targetCountryId === embargoCountryId && e.commodityId === embargoCommodity
                   );
                   return (
-                    <button
+                    <Button
                       type="button"
+                      variant={isEmbargoed ? 'success' : 'destructive'}
+                      className="w-full"
                       onClick={() => toggleCommodityEmbargo(embargoCountryId, embargoCommodity)}
-                      className={`w-full py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition border ${
-                        isEmbargoed
-                          ? 'bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 border-emerald-500/50'
-                          : 'bg-rose-950/80 hover:bg-rose-900 text-rose-200 border-rose-500/50'
-                      }`}
                     >
                       {isEmbargoed ? 'Revogar Embargo de Exportação' : 'Decretar Embargo Direcionado'}
-                    </button>
+                    </Button>
                   );
                 })()}
               </div>
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
       {/* ABA 4: MEGAPROJETOS & POLÍTICA INDUSTRIAL */}
       {activeTab === 'industry' && (
         <div className="space-y-6">
-          <div className="bg-[#161b22] p-5 rounded-2xl border border-[#30363d] shadow-sm">
-            <div className="border-b border-[#30363d] pb-3 mb-4">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+          <Card variant="glass" className="p-4 sm:p-5">
+            <CardHeader className="p-0 pb-3 mb-4 border-b border-[#232f42]">
+              <CardTitle className="text-xs uppercase tracking-wider text-slate-200 flex items-center gap-2">
                 <Factory className="w-4 h-4 text-purple-400" />
                 Catálogo de Megaprojetos Industriais Soberanos
-              </h3>
+              </CardTitle>
               <p className="text-xs text-slate-400 mt-0.5">
                 Invista os recursos do Tesouro Nacional para construir capacidade produtiva própria, expandir silos e reduzir a dependência externa.
               </p>
-            </div>
+            </CardHeader>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {[
@@ -818,44 +770,41 @@ export const TradeDashboard: React.FC = () => {
                 return (
                   <div
                     key={fac.type}
-                    className="bg-[#0d1117] p-4 rounded-xl border border-[#30363d] flex flex-col justify-between"
+                    className="bg-[#0d131f] p-4 rounded-xl border border-[#232f42] flex flex-col justify-between"
                   >
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <span className="font-bold text-xs text-white">{fac.name}</span>
-                        <span className="text-[10px] text-blue-400 font-mono font-bold">${fac.cost}B</span>
+                        <span className="text-[10px] text-cyan-400 font-mono font-bold tabular-nums">${fac.cost}B</span>
                       </div>
                       <p className="text-[11px] text-slate-400 leading-tight mb-3">{fac.desc}</p>
                       
-                      <div className="text-[10px] text-slate-300 font-mono space-y-1 bg-[#161b22] p-2 rounded-lg border border-[#21262d]">
+                      <div className="text-[10px] text-slate-300 font-mono space-y-1 bg-[#121824] p-2.5 rounded-lg border border-[#232f42]">
                         <div>+ {fac.output} un/mês de {COMMODITIES_CATALOG[fac.cId].name}</div>
-                        <div>+ {fac.cap} un em Capacidade Máxima de Reserva</div>
+                        <div>+ {fac.cap} un em Capacidade de Reserva</div>
                         <div>Prazo de Obras: {fac.months} meses</div>
                       </div>
                     </div>
 
-                    <div className="mt-4 pt-2 border-t border-[#30363d] flex justify-end">
-                      <button
-                        onClick={() => commissionIndustrialFacility(fac.type, fac.cId)}
+                    <div className="mt-4 pt-2.5 border-t border-[#232f42]">
+                      <Button
+                        size="xs"
+                        variant={isUnderway ? 'secondary' : canAfford ? 'glow' : 'ghost'}
+                        className="w-full"
                         disabled={!canAfford || isUnderway}
-                        className={`w-full py-2 rounded-lg text-xs font-bold uppercase transition ${
-                          isUnderway
-                            ? 'bg-amber-950 text-amber-300 border border-amber-500/40 cursor-not-allowed'
-                            : canAfford
-                            ? 'bg-purple-600 hover:bg-purple-500 text-white shadow-sm'
-                            : 'bg-[#21262d] text-slate-500 cursor-not-allowed'
-                        }`}
+                        onClick={() => commissionIndustrialFacility(fac.type, fac.cId)}
                       >
                         {isUnderway ? 'Em Construção...' : 'Iniciar Construção'}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 );
               })}
             </div>
-          </div>
+          </Card>
         </div>
       )}
     </div>
   );
 };
+

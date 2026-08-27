@@ -1,4 +1,10 @@
-# React + TypeScript + Vite
+# Pax Nulla
+
+No peace to keep, only one to forge. Um simulador geopolítico de poder, crise e estratégia global.
+
+## Desenvolvimento
+
+Este projeto usa React, TypeScript e Vite.
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
