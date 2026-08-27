@@ -185,8 +185,8 @@ export const TradeDashboard: React.FC = () => {
 
       {/* 2. Sub-Navegação em Abas */}
       <Tabs
-        tabs={tradeTabs}
-        activeTab={activeTab}
+        options={tradeTabs}
+        value={activeTab}
         onChange={tabId => setActiveTab(tabId as TradeTab)}
         variant="segmented"
       />
@@ -653,8 +653,8 @@ export const TradeDashboard: React.FC = () => {
                 max={150}
                 step={5}
                 valueDisplay={`${dealMonthlyAmount} un/mês`}
-                variant="blue"
-                onChange={val => setDealMonthlyAmount(val)}
+                accentColor="blue"
+                onChange={e => setDealMonthlyAmount(parseInt(e.target.value) || 0)}
               />
 
               {/* Duração & Moeda */}
