@@ -1,0 +1,136 @@
+import { CommodityId, CommodityInfo } from '../types/trade';
+
+export const COMMODITIES_CATALOG: Record<CommodityId, CommodityInfo> = {
+  oil: {
+    id: 'oil',
+    name: 'Petróleo Bruto (Brent)',
+    category: 'Energia',
+    unit: 'barril',
+    basePrice: 82.5, // $82.50 / barril
+    description: 'Combustível fóssil fundamental para logística terrestre, transporte aéreo, marinha de guerra e indústria petroquímica global.',
+    color: '#f59e0b',
+    iconName: 'Flame',
+    strategicImportance: 'Crítica',
+    impactDescription: 'O déficit dispara a inflação de combustíveis e desacelera o crescimento do PIB industrial.',
+  },
+  gas: {
+    id: 'gas',
+    name: 'Gás Natural & GNL',
+    category: 'Energia',
+    unit: 'MMBtu',
+    basePrice: 3.4, // $3.40 / MMBtu
+    description: 'Matriz energética para termelétricas, aquecimento residencial de inverno e insumo-chave para sintetizar amônia/fertilizantes.',
+    color: '#38bdf8',
+    iconName: 'Wind',
+    strategicImportance: 'Alta',
+    impactDescription: 'Interrupções afetam a estabilidade da rede elétrica e a competitividade da indústria pesada.',
+  },
+  rareEarths: {
+    id: 'rareEarths',
+    name: 'Terras Raras (Neodímio & Disprósio)',
+    category: 'Minerais & Metais',
+    unit: 'kg',
+    basePrice: 145.0, // $145.00 / kg
+    description: 'Metais pesados essenciais para ímãs permanentes de alta potência, motores de veículos elétricos, sistemas de mira a laser e turbinas eólicas.',
+    color: '#a855f7',
+    iconName: 'Sparkles',
+    strategicImportance: 'Crítica',
+    impactDescription: 'O déficit bloqueia a produção de caças de 5ª geração, mísseis guiados e componentes de alta tecnologia.',
+  },
+  criticalMinerals: {
+    id: 'criticalMinerals',
+    name: 'Minerais Críticos (Lítio & Cobalto)',
+    category: 'Minerais & Metais',
+    unit: 'tonelada',
+    basePrice: 18500.0, // $18.500 / ton
+    description: 'Minerais estratégicos de transição energética para baterias de íon-lítio, semicondutores e redes de armazenamento elétrico.',
+    color: '#ec4899',
+    iconName: 'Layers',
+    strategicImportance: 'Alta',
+    impactDescription: 'Restrições paralisam indústrias automotivas modernas e limitam investimentos em transição verde.',
+  },
+  techChips: {
+    id: 'techChips',
+    name: 'Semicondutores Avançados (<3nm)',
+    category: 'Tecnologia',
+    unit: 'wafer',
+    basePrice: 16500.0, // $16.500 / wafer
+    description: 'Microchips de arquitetura de ponta para inteligência artificial, computação quântica, radares AESA e sistemas de defesa aérea.',
+    color: '#3b82f6',
+    iconName: 'Cpu',
+    strategicImportance: 'Crítica',
+    impactDescription: 'Sem wafers avançados, o poder cibernético despenca e a prontidão das forças armadas é penalizada severamente.',
+  },
+  agriculture: {
+    id: 'agriculture',
+    name: 'Grãos & Alimentos Estratégicos (Trigo/Soja)',
+    category: 'Alimentos & Bio',
+    unit: 'tonelada',
+    basePrice: 285.0, // $285 / ton
+    description: 'Base calórica da população global e ração animal. Soberania alimentar previne revoltas populares e crises inflacionárias.',
+    color: '#84cc16',
+    iconName: 'Wheat',
+    strategicImportance: 'Crítica',
+    impactDescription: 'A escassez provoca fome, disparada no custo de vida e queda catastrófica na aprovação popular e estabilidade.',
+  },
+  uranium: {
+    id: 'uranium',
+    name: 'Urânio Enriquecido (U3O8)',
+    category: 'Energia',
+    unit: 'libra (lb)',
+    basePrice: 94.0, // $94 / lb
+    description: 'Combustível nuclear para reatores de fissão de água pressurizada e base para enriquecimento militar de ogivas atômicas.',
+    color: '#10b981',
+    iconName: 'Radiation',
+    strategicImportance: 'Alta',
+    impactDescription: 'Indispensável para manter o status de potência nuclear e suprir energia limpa de base.',
+  },
+  heavyMachinery: {
+    id: 'heavyMachinery',
+    name: 'Aço Especial & Maquinário Pesado',
+    category: 'Indústria',
+    unit: 'tonelada',
+    basePrice: 1250.0, // $1.250 / ton
+    description: 'Ligas de aço balístico, máquinas-ferramenta industriais e robôs para montagem de infraestrutura, navios e blindados.',
+    color: '#64748b',
+    iconName: 'Hammer',
+    strategicImportance: 'Média',
+    impactDescription: 'Permite expansão veloz de novas divisões militares e acelera obras de infraestrutura.',
+  },
+  pharmaceuticals: {
+    id: 'pharmaceuticals',
+    name: 'Fármacos & Insumos Médicos',
+    category: 'Alimentos & Bio',
+    unit: 'lote',
+    basePrice: 4200.0, // $4.200 / lote
+    description: 'Princípios ativos para antibióticos, vacinas biotecnológicas e equipamentos hospitalares de terapia intensiva.',
+    color: '#06b6d4',
+    iconName: 'Activity',
+    strategicImportance: 'Alta',
+    impactDescription: 'Melhora os índices de longevidade (IDH), reduzindo o impacto de crises sanitárias e epidemias.',
+  },
+  greenTech: {
+    id: 'greenTech',
+    name: 'Equipamentos de Energia Renovável',
+    category: 'Indústria',
+    unit: 'MW',
+    basePrice: 850000.0, // $850k / MW
+    description: 'Células solares de perovskita, turbinas eólicas offshore e eletrólise de hidrogênio verde para matriz sustentável.',
+    color: '#14b8a6',
+    iconName: 'Zap',
+    strategicImportance: 'Média',
+    impactDescription: 'Reduz a dependência de hidrocarbonetos e otimiza a arrecadação de créditos de carbono.',
+  },
+  fertilizers: {
+    id: 'fertilizers',
+    name: 'Fertilizantes NPK & Potassa',
+    category: 'Alimentos & Bio',
+    unit: 'tonelada',
+    basePrice: 510.0, // $510 / ton
+    description: 'Adubos nitrogenados, fosfatados e potássio indispensáveis para manter a produtividade agrícola em larga escala.',
+    color: '#eab308',
+    iconName: 'Sprout',
+    strategicImportance: 'Alta',
+    impactDescription: 'O desabastecimento reduz em até 40% a produtividade das safras de grãos no médio prazo.',
+  },
+};
