@@ -104,9 +104,9 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="bg-[#121824] border-b border-[#232f42] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 select-none relative z-30 shadow-md">
+    <header className="command-header bg-[#121824] border-b border-[#232f42] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 select-none relative z-30 shadow-md">
       {/* 1. Identificação do País e Líder */}
-      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+      <div className="header-identity flex items-center gap-2.5 sm:gap-3 shrink-0">
         <Flag countryId={player.id} countryName={player.name} size="lg" className="shadow-md shrink-0" />
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -117,18 +117,19 @@ export const Header: React.FC = () => {
               {player.regimeType}
             </span>
           </div>
-          <p className="text-[11px] sm:text-xs text-slate-400 font-medium leading-none mt-0.5 truncate max-w-[150px] sm:max-w-[220px]">
+          <p className="header-leader text-[11px] sm:text-xs text-slate-400 font-medium leading-none mt-0.5 truncate max-w-[150px] sm:max-w-[220px]">
             {player.leaderName}
           </p>
         </div>
       </div>
 
       {/* 2. Data do Jogo & Turno */}
-      <div className="flex items-center gap-2.5 bg-[#0d131f] px-3 py-1.5 rounded-xl border border-[#232f42] shrink-0">
+      <div className="header-date flex items-center gap-2.5 bg-[#0d131f] px-3 py-1.5 rounded-xl border border-[#232f42] shrink-0">
         <div className="text-center">
           <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold leading-none">DATA</div>
           <div className="text-xs font-mono font-bold text-slate-100 mt-0.5 tabular-nums">
-            {getMonthName(state.gameDate.month)} {state.gameDate.year}
+            <span className="date-long">{getMonthName(state.gameDate.month)} {state.gameDate.year}</span>
+            <span className="date-short hidden">{getMonthName(state.gameDate.month).slice(0, 3)} {state.gameDate.year}</span>
           </div>
         </div>
         <div className="w-[1px] h-6 bg-[#232f42]" />
@@ -141,7 +142,7 @@ export const Header: React.FC = () => {
       </div>
 
       {/* 3. Indicador DEFCON Interativo */}
-      <div className="relative shrink-0" ref={defconRef}>
+      <div className="header-defcon relative shrink-0" ref={defconRef}>
         <button
           onClick={() => {
             soundManager.playClick();
@@ -156,7 +157,7 @@ export const Header: React.FC = () => {
         </button>
 
         {showDefconMenu && (
-          <div className="absolute top-full mt-1.5 left-0 w-64 bg-[#121824] border border-[#232f42] rounded-xl p-2 shadow-2xl z-50 animate-in fade-in zoom-in-95">
+          <div className="header-defcon-menu absolute top-full mt-1.5 left-0 w-64 bg-[#121824] border border-[#232f42] rounded-xl p-2 shadow-2xl z-50 animate-in fade-in zoom-in-95">
             <div className="text-[10px] font-bold text-slate-400 px-2 py-1 uppercase tracking-wider border-b border-[#232f42] mb-1">
               Doutrina de Prontidão (DEFCON)
             </div>
@@ -276,7 +277,7 @@ export const Header: React.FC = () => {
       </div>
 
       {/* 5. Ações Globais, Alertas & Controles de Simulação */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="header-actions flex items-center gap-1.5 sm:gap-2 shrink-0">
         {/* Sino de Notificações / Central de Alertas */}
         <button
           onClick={() => {
@@ -369,7 +370,7 @@ export const Header: React.FC = () => {
           title={isAutoPlaying ? 'Pausar Simulação (Shift+Espaço)' : 'Executar Simulação Contínua (Shift+Espaço)'}
         >
           {isAutoPlaying ? <Pause className="w-3.5 h-3.5" /> : <FastForward className="w-3.5 h-3.5 text-blue-400" />}
-          <span>{isAutoPlaying ? 'PAUSAR' : 'AUTO'}</span>
+          <span className="header-action-label">{isAutoPlaying ? 'PAUSAR' : 'AUTO'}</span>
         </button>
 
         {/* Botão de Configurações & Saves */}
@@ -378,7 +379,7 @@ export const Header: React.FC = () => {
             soundManager.playClick();
             setShowSettingsModal(true);
           }}
-          className="p-2 rounded-xl bg-[#182233] hover:bg-[#223047] text-slate-300 hover:text-white border border-[#232f42] transition active:scale-95 cursor-pointer"
+          className="header-settings p-2 rounded-xl bg-[#182233] hover:bg-[#223047] text-slate-300 hover:text-white border border-[#232f42] transition active:scale-95 cursor-pointer"
           title="Configurações e Saves (Tecla S)"
         >
           <Settings className="w-4 h-4 text-blue-400" />
@@ -390,11 +391,12 @@ export const Header: React.FC = () => {
             soundManager.playTurnAdvance();
             nextTurn();
           }}
-          className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wide shadow-md shadow-blue-900/30 border border-blue-400/40 transition active:scale-95 ml-0.5 sm:ml-1 cursor-pointer shrink-0"
+          className="header-advance flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wide shadow-md shadow-blue-900/30 border border-blue-400/40 transition active:scale-95 ml-0.5 sm:ml-1 cursor-pointer shrink-0"
           title="Avançar 1 Mês (Barra de Espaço)"
         >
           <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-          <span className="whitespace-nowrap">AVANÇAR MÊS</span>
+          <span className="whitespace-nowrap hidden sm:inline">AVANÇAR MÊS</span>
+          <span className="whitespace-nowrap sm:hidden">AVANÇAR</span>
         </button>
       </div>
 
@@ -422,6 +424,5 @@ export const Header: React.FC = () => {
     </header>
   );
 };
-
 
 

@@ -24,6 +24,7 @@ interface SidebarProps {
 interface TabItem {
   id: ActiveTab;
   label: string;
+  mobileLabel: string;
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
 }
@@ -32,14 +33,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
   const { activeAlerts } = useGame();
 
   const tabs: TabItem[] = [
-    { id: 'map', label: 'Mapa Global', icon: Map, badge: 'HUD' },
-    { id: 'overview', label: 'Gabinete Executivo', icon: BarChart3 },
-    { id: 'economy', label: 'Economia & Orçamento', icon: Landmark },
-    { id: 'trade', label: 'Comércio & Recursos', icon: Coins, badge: 'Mercados' },
-    { id: 'diplomacy', label: 'Diplomacia & Alianças', icon: Globe2 },
-    { id: 'military', label: 'Sala de Guerra & Defesa', icon: ShieldAlert },
-    { id: 'politics', label: 'Decretos & Facções', icon: ScrollText },
-    { id: 'intel', label: 'Inteligência & Rankings', icon: Radio },
+    { id: 'map', label: 'Mapa Global', mobileLabel: 'Mapa', icon: Map, badge: 'HUD' },
+    { id: 'overview', label: 'Gabinete Executivo', mobileLabel: 'Gabinete', icon: BarChart3 },
+    { id: 'economy', label: 'Economia & Orçamento', mobileLabel: 'Economia', icon: Landmark },
+    { id: 'trade', label: 'Comércio & Recursos', mobileLabel: 'Comércio', icon: Coins, badge: 'Mercados' },
+    { id: 'diplomacy', label: 'Diplomacia & Alianças', mobileLabel: 'Diplomacia', icon: Globe2 },
+    { id: 'military', label: 'Sala de Guerra & Defesa', mobileLabel: 'Defesa', icon: ShieldAlert },
+    { id: 'politics', label: 'Decretos & Facções', mobileLabel: 'Decretos', icon: ScrollText },
+    { id: 'intel', label: 'Inteligência & Rankings', mobileLabel: 'Intel', icon: Radio },
   ];
 
   const getAlertBadgeForTab = (tabId: ActiveTab) => {
@@ -66,7 +67,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
   };
 
   return (
-    <aside className="w-56 lg:w-60 bg-[#121824] border-r border-[#232f42] flex flex-col justify-between py-3 select-none shrink-0">
+    <>
+    <aside className="hidden md:flex w-56 lg:w-60 bg-[#121824] border-r border-[#232f42] flex-col justify-between py-3 select-none shrink-0">
       <div className="space-y-1 px-2.5">
         <div className="text-[10px] font-mono font-bold tracking-wider text-slate-400 uppercase px-3 py-1.5 mb-1 flex items-center justify-between">
           <span className="flex items-center gap-1.5">
@@ -85,6 +87,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
             <button
               key={tab.id}
               onClick={() => handleTabClick(tab.id)}
+              aria-current={isActive ? 'page' : undefined}
+              title={tab.label}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all duration-150 cursor-pointer ${
                 isActive
                   ? 'bg-blue-600 text-white shadow-md shadow-blue-900/40 border border-blue-400/40 font-bold'
@@ -120,7 +124,36 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
         </p>
       </div>
     </aside>
+
+    <nav
+      className="mobile-bottom-nav order-2 md:hidden flex shrink-0 items-stretch gap-1 overflow-x-auto bg-[#0d131f] border-t border-[#2b3950] px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] select-none"
+      aria-label="Navegação principal"
+    >
+      {tabs.map(tab => {
+        const Icon = tab.icon;
+        const isActive = activeTab === tab.id;
+        const alertBadge = getAlertBadgeForTab(tab.id);
+
+        return (
+          <button
+            key={tab.id}
+            onClick={() => handleTabClick(tab.id)}
+            aria-current={isActive ? 'page' : undefined}
+            aria-label={tab.label}
+            className={[
+              'relative flex min-w-[4.5rem] flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-semibold transition-colors cursor-pointer',
+              isActive
+                ? 'bg-blue-600 text-white shadow-md shadow-blue-950/40'
+                : 'text-slate-400 hover:bg-[#182233] hover:text-slate-200',
+            ].join(' ')}
+          >
+            <Icon className={['h-4 w-4', isActive ? 'text-white' : 'text-slate-400'].join(' ')} />
+            <span className="whitespace-nowrap">{tab.mobileLabel}</span>
+            {alertBadge && <span className="absolute right-2 top-1">{alertBadge}</span>}
+          </button>
+        );
+      })}
+    </nav>
+    </>
   );
 };
-
-

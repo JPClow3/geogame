@@ -103,10 +103,10 @@ const GameInterface: React.FC = () => {
       <NewsTicker />
 
       {/* 3. Área Principal: Sidebar + Visualizador de Conteúdo */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
         <Sidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
-        <main className="flex-1 overflow-hidden relative bg-[#060a14]">
+        <main className="order-1 md:order-2 flex-1 min-h-0 min-w-0 overflow-hidden relative bg-[#060a14]">
           {activeTab === 'map' && <WorldMap />}
           {activeTab === 'overview' && <OverviewDashboard />}
           {activeTab === 'economy' && <EconomyDashboard />}

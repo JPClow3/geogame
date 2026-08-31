@@ -33,7 +33,7 @@
     color: #f1f5f9;
     font-family: var(--font-sans);
     overflow-x: hidden;
-    user-select: none;
+    user-select: text;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -47,6 +47,136 @@
     padding: 0;
     max-width: 100%;
     border: none;
+  }
+}
+
+button:focus-visible,
+input:focus-visible,
+[role='button']:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.map-layer-controls,
+.map-region-controls {
+  max-width: calc(100% - 1.5rem);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.map-layer-controls::-webkit-scrollbar,
+.map-region-controls::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .command-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "identity identity date"
+      "defcon actions actions";
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .header-identity {
+    grid-area: identity;
+    min-width: 0;
+  }
+
+  .header-identity .header-leader {
+    display: none;
+  }
+
+  .header-identity h1 {
+    max-width: 7rem;
+  }
+
+  .header-date {
+    grid-area: date;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .header-date .date-long {
+    display: none;
+  }
+
+  .header-date .date-short {
+    display: inline;
+  }
+
+  .header-defcon {
+    grid-area: defcon;
+  }
+
+  .header-defcon-menu {
+    left: auto;
+    right: 0;
+    max-width: calc(100vw - 20px);
+  }
+
+  .header-actions {
+    grid-area: actions;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  .header-actions .header-action-label {
+    display: none;
+  }
+
+  .header-actions .header-advance {
+    padding-left: 9px;
+    padding-right: 9px;
+    font-size: 10px;
+  }
+
+  .mobile-bottom-nav {
+    scrollbar-width: none;
+  }
+
+  .mobile-bottom-nav::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .command-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "identity date"
+      "defcon defcon"
+      "actions actions";
+  }
+
+  .header-defcon {
+    justify-self: start;
+  }
+
+  .header-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .header-identity {
+    gap: 6px;
+  }
+
+  .header-identity h1 {
+    max-width: 5rem;
+  }
+
+  .header-defcon button {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .header-actions .header-advance {
+    padding-left: 7px;
+    padding-right: 7px;
   }
 }
 
@@ -223,5 +353,3 @@ input[type=range]::-moz-range-thumb {
   cursor: pointer;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
-
-

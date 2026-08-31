@@ -211,7 +211,7 @@ export const WorldMap: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-[calc(100vh-80px)] bg-[#090d14] overflow-hidden select-none cursor-grab active:cursor-grabbing flex items-center justify-center bg-grid-pattern"
+      className="relative w-full h-full min-h-0 bg-[#090d14] overflow-hidden select-none cursor-grab active:cursor-grabbing flex items-center justify-center bg-grid-pattern touch-none"
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -226,7 +226,7 @@ export const WorldMap: React.FC = () => {
       <RegionBookmarks onSelectRegion={setTransform} />
 
       {/* Controles Flutuantes de Visualização e Zoom */}
-      <div className="absolute bottom-6 right-6 z-20 flex flex-col gap-1.5 bg-[#161b22]/95 backdrop-blur-md p-1.5 rounded-2xl border border-[#30363d] shadow-xl">
+      <div className="absolute bottom-20 right-3 sm:bottom-6 sm:right-6 z-20 flex flex-col gap-1.5 bg-[#161b22]/95 backdrop-blur-md p-1.5 rounded-2xl border border-[#30363d] shadow-xl">
         <button
           onClick={() => handleZoom(0.3)}
           className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-[#21262d] transition active:scale-95"

@@ -29,7 +29,7 @@ export const RegionBookmarks: React.FC<RegionBookmarksProps> = ({ onSelectRegion
   };
 
   return (
-    <div className="absolute top-16 left-4 z-20 bg-[#161b22]/95 backdrop-blur-md p-1.5 rounded-2xl border border-[#30363d] shadow-xl flex items-center gap-1">
+    <div className="map-region-controls absolute top-[4.25rem] left-3 right-3 sm:top-16 sm:left-4 sm:right-auto z-20 bg-[#161b22]/95 backdrop-blur-md p-1.5 rounded-2xl border border-[#30363d] shadow-xl flex items-center gap-1 overflow-x-auto">
       <div className="flex items-center gap-1 px-2 text-[10px] text-slate-400 font-mono font-bold uppercase tracking-wider">
         <Compass className="w-3 h-3 text-blue-400" />
         <span className="hidden sm:inline">Teatro:</span>
@@ -39,7 +39,7 @@ export const RegionBookmarks: React.FC<RegionBookmarksProps> = ({ onSelectRegion
         <button
           key={preset.id}
           onClick={() => handleSelect(preset)}
-          className="px-2.5 py-1 rounded-xl text-[11px] font-semibold text-slate-300 hover:text-white bg-[#0d1117] hover:bg-[#21262d] border border-[#30363d] transition active:scale-95 whitespace-nowrap"
+          className="shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-semibold text-slate-300 hover:text-white bg-[#0d1117] hover:bg-[#21262d] border border-[#30363d] transition active:scale-95 whitespace-nowrap"
         >
           {preset.label}
         </button>
