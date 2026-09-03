@@ -50,6 +50,8 @@ export const WorldMap: React.FC = () => {
   const [showFullModal, setShowFullModal] = useState<boolean>(false);
   const [showCapitals, setShowCapitals] = useState<boolean>(true);
   const [showCountryLabels, setShowCountryLabels] = useState<boolean>(true);
+  const [mapError, setMapError] = useState<string | null>(null);
+  const [showLegend, setShowLegend] = useState<boolean>(false);
 
   const [transform, setTransform] = useState<MapViewportTransform>({ k: 1, x: 0, y: 0 });
   const isDragging = useRef(false);
@@ -59,11 +61,31 @@ export const WorldMap: React.FC = () => {
   const player = state.countries[state.playerCountryId];
 
   useEffect(() => {
+    let cancelled = false;
     fetch('/world-110m.json')
-      .then(res => res.json())
-      .then((data: GeoJSONData) => setGeoData(data))
-      .catch(err => console.error('Erro ao carregar mapa:', err));
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data: GeoJSONData) => { if (!cancelled) setGeoData(data); })
+      .catch(err => {
+        console.error('Erro ao carregar mapa:', err);
+        if (!cancelled) setMapError('Não foi possível carregar o mapa geopolítico.');
+      });
+    return () => { cancelled = true; };
   }, []);
+
+  // Esc limpa o país selecionado / tooltip — atalho de saída previsível
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && selectedTargetCountry) {
+        setSelectedTargetCountry(null);
+        setShowFullModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedTargetCountry, setSelectedTargetCountry]);
 
   const width = 1000;
   const height = 520;
@@ -199,6 +221,22 @@ export const WorldMap: React.FC = () => {
     isDragging.current = false;
   };
 
+  const handleCenterPlayer = () => {
+    soundManager.playClick();
+    const capital = MAJOR_CAPITALS.find(c => c.countryId === player?.id);
+    if (capital) {
+      const coords = projection([capital.lng, capital.lat]);
+      if (coords) {
+        const k = 2.4;
+        const x = (width / 2) - (coords[0] * k);
+        const y = (height / 2) - (coords[1] * k);
+        setTransform({ k, x, y });
+        return;
+      }
+    }
+    setTransform({ k: 1.8, x: 0, y: 0 });
+  };
+
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
     const delta = e.deltaY < 0 ? 0.2 : -0.2;
@@ -208,10 +246,19 @@ export const WorldMap: React.FC = () => {
     });
   };
 
+  const openCountry = (country: Country | undefined | null) => {
+    if (country) {
+      soundManager.playClick();
+      setSelectedTargetCountry(country);
+    }
+  };
+
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full min-h-0 bg-[#090d14] overflow-hidden select-none cursor-grab active:cursor-grabbing flex items-center justify-center bg-grid-pattern touch-none"
+      role="application"
+      aria-label="Mapa global interativo. Use Tab para navegar entre países e Enter para abrir o dossiê. Pressione Escape para fechar."
+      className="relative w-full h-full min-h-0 bg-[#090d14] overflow-hidden select-none cursor-grab active:cursor-grabbing flex items-center justify-center bg-grid-pattern"
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -223,21 +270,27 @@ export const WorldMap: React.FC = () => {
     >
       {/* Controles de Camada & Teatros */}
       <MapControls />
-      <RegionBookmarks onSelectRegion={setTransform} />
+      <RegionBookmarks 
+        onSelectRegion={setTransform} 
+        onCenterPlayer={handleCenterPlayer}
+        playerName={player?.name}
+      />
 
       {/* Controles Flutuantes de Visualização e Zoom */}
       <div className="absolute bottom-20 right-3 sm:bottom-6 sm:right-6 z-20 flex flex-col gap-1.5 bg-[#161b22]/95 backdrop-blur-md p-1.5 rounded-2xl border border-[#30363d] shadow-xl">
         <button
           onClick={() => handleZoom(0.3)}
-          className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-[#21262d] transition active:scale-95"
+          className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-[#21262d] transition active:scale-95"
           title="Aumentar Zoom"
+          aria-label="Aumentar zoom do mapa"
         >
           <ZoomIn className="w-4 h-4" />
         </button>
         <button
           onClick={() => handleZoom(-0.3)}
-          className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-[#21262d] transition active:scale-95"
+          className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-[#21262d] transition active:scale-95"
           title="Diminuir Zoom"
+          aria-label="Diminuir zoom do mapa"
         >
           <ZoomOut className="w-4 h-4" />
         </button>
@@ -246,10 +299,12 @@ export const WorldMap: React.FC = () => {
         {/* Toggle Capitais */}
         <button
           onClick={() => setShowCapitals(!showCapitals)}
-          className={`p-2 rounded-xl transition active:scale-95 ${
+          aria-pressed={showCapitals}
+          className={`p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl transition active:scale-95 ${
             showCapitals ? 'bg-blue-600/30 text-blue-400 border border-blue-500/40' : 'text-slate-400 hover:text-white hover:bg-[#21262d]'
           }`}
           title="Alternar Cidades Capitais Estratégicas"
+          aria-label="Alternar capitais estratégicas"
         >
           <Building className="w-4 h-4" />
         </button>
@@ -257,10 +312,12 @@ export const WorldMap: React.FC = () => {
         {/* Toggle Rótulos dos Países */}
         <button
           onClick={() => setShowCountryLabels(!showCountryLabels)}
-          className={`p-2 rounded-xl transition active:scale-95 ${
+          aria-pressed={showCountryLabels}
+          className={`p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl transition active:scale-95 ${
             showCountryLabels ? 'bg-blue-600/30 text-blue-400 border border-blue-500/40' : 'text-slate-400 hover:text-white hover:bg-[#21262d]'
           }`}
           title="Alternar Rótulos de Países no Mapa"
+          aria-label="Alternar rótulos de países"
         >
           <Layers className="w-4 h-4" />
         </button>
@@ -268,14 +325,59 @@ export const WorldMap: React.FC = () => {
         <div className="w-full h-[1px] bg-[#30363d] my-0.5" />
         <button
           onClick={handleResetZoom}
-          className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-[#21262d] transition active:scale-95"
+          className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-[#21262d] transition active:scale-95"
           title="Resetar Posição Global"
+          aria-label="Resetar posição do mapa"
         >
           <RotateCcw className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Legenda Informativa da Camada */}
+      {/* Legenda da Camada — expansível no mobile, fixa no desktop */}
+      <div className="absolute bottom-6 left-6 z-20 md:hidden">
+        <button
+          onClick={() => setShowLegend(v => !v)}
+          aria-expanded={showLegend}
+          className="flex items-center gap-1.5 bg-[#161b22]/95 backdrop-blur-md px-3.5 py-2.5 rounded-2xl border border-[#30363d] text-xs text-slate-200 shadow-xl font-mono uppercase min-h-[44px]"
+        >
+          <Info className="w-3.5 h-3.5 text-blue-400" />
+          <span>{state.selectedMapLayer}</span>
+        </button>
+        {showLegend && (
+          <div className="mt-2 bg-[#161b22]/95 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-[#30363d] text-xs text-slate-300 shadow-xl flex flex-col gap-2 text-[11px] max-w-[70vw]">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#2563eb]" /> Seu País
+            </span>
+            {state.selectedMapLayer === 'diplomacy' && (
+              <>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#059669]" /> Aliados (+60)</span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#21262d] border border-[#30363d]" /> Neutro</span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#dc2626]" /> Hostil / Guerra</span>
+              </>
+            )}
+            {state.selectedMapLayer === 'alliances' && (
+              <>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#1d4ed8]" /> OTAN</span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#d97706]" /> BRICS+</span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#6366f1]" /> UE</span>
+              </>
+            )}
+            {state.selectedMapLayer === 'trade' && (
+              <>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#10b981]" /> Superávit Comercial</span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#ea580c]" /> Déficit Comercial</span>
+              </>
+            )}
+            {state.selectedMapLayer === 'military' && (
+              <>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#ea580c]" /> Potência Nuclear</span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#dc2626]" /> Superpotência Bélica</span>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      {/* Legenda Informativa da Camada (desktop) */}
       <div className="absolute bottom-6 left-6 z-20 bg-[#161b22]/95 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-[#30363d] text-xs text-slate-300 shadow-xl hidden md:flex items-center gap-4">
         <div className="flex items-center gap-1.5 text-blue-400 font-bold">
           <Info className="w-3.5 h-3.5" />
@@ -338,10 +440,35 @@ export const WorldMap: React.FC = () => {
       </div>
 
       {/* SVG Canvas do Mapa Mundi */}
-      {geoData ? (
+      {mapError ? (
+        <div className="flex flex-col items-center gap-3 text-center px-6" role="alert">
+          <div className="p-3 rounded-2xl bg-rose-950/60 border border-rose-500/40 text-rose-300">
+            <Info className="w-5 h-5" />
+          </div>
+          <p className="text-sm font-semibold text-slate-200">{mapError}</p>
+          <p className="text-xs text-slate-400">Verifique sua conexão e tente novamente.</p>
+          <button
+            onClick={() => {
+              setMapError(null);
+              fetch('/world-110m.json')
+                .then(res => {
+                  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                  return res.json();
+                })
+                .then((data: GeoJSONData) => setGeoData(data))
+                .catch(() => setMapError('Não foi possível carregar o mapa geopolítico.'));
+            }}
+            className="px-4 py-2.5 min-h-[44px] rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition active:scale-95"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      ) : geoData ? (
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-full max-w-full max-h-full transition-transform duration-75"
+          className="w-full h-full max-w-full max-h-full transition-transform duration-75 touch-none"
+          role="group"
+          aria-label="Países do mundo"
           style={{
             transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.k})`,
             transformOrigin: 'center center',
@@ -404,7 +531,11 @@ export const WorldMap: React.FC = () => {
                       : '#2d333b'
                   }
                   strokeWidth={isPlayer || isSelected ? 1.8 : isHovered ? 1.5 : 0.5}
-                  className="transition-colors duration-150 cursor-pointer outline-none"
+                  className="transition-colors duration-150 cursor-pointer outline-none focus-visible:stroke-white focus-visible:[stroke-width:2]"
+                  tabIndex={country ? 0 : -1}
+                  role={country ? 'button' : undefined}
+                  aria-label={country ? `${country.name} — pressione Enter para abrir o dossiê` : undefined}
+                  aria-current={isPlayer || undefined}
                   onMouseEnter={() => {
                     if (country) {
                       setHoveredCountry(country);
@@ -415,10 +546,17 @@ export const WorldMap: React.FC = () => {
                       setHoveredCountry(null);
                     }
                   }}
-                  onClick={() => {
-                    if (country) {
-                      soundManager.playClick();
-                      setSelectedTargetCountry(country);
+                  onFocus={() => {
+                    if (country) setHoveredCountry(country);
+                  }}
+                  onBlur={() => {
+                    if (hoveredCountry?.id === iso) setHoveredCountry(null);
+                  }}
+                  onClick={() => openCountry(country)}
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && country) {
+                      e.preventDefault();
+                      openCountry(country);
                     }
                   }}
                 />
@@ -647,19 +785,27 @@ export const WorldMap: React.FC = () => {
           )}
         </svg>
       ) : (
-        <div className="text-blue-400 flex items-center gap-3 font-mono text-sm">
-          <div className="w-5 h-5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
-          <span>CARREGANDO MAPA GEOPOLÍTICO GLOBAL...</span>
+        <div className="flex flex-col items-center gap-3 px-6" role="status" aria-label="Carregando mapa">
+          <div className="w-full max-w-3xl space-y-2" aria-hidden="true">
+            <div className="h-40 rounded-2xl bg-[#121824] border border-[#232f42] animate-pulse" />
+            <div className="grid grid-cols-4 gap-2">
+              {[0, 1, 2, 3].map(i => (
+                <div key={i} className="h-10 rounded-xl bg-[#121824] border border-[#232f42] animate-pulse" />
+              ))}
+            </div>
+          </div>
+          <span className="text-blue-300 font-mono text-xs tracking-widest">CARREGANDO MAPA GEOPOLÍTICO GLOBAL…</span>
         </div>
       )}
 
-      {/* Tooltip Tático Flutuante */}
+      {/* Tooltip Tático Flutuante (ancorado ao container, sem bloquear o clique) */}
       {hoveredCountry && !selectedTargetCountry && (
         <div
-          className="pointer-events-none fixed z-40 bg-[#161b22]/95 backdrop-blur-md border border-[#30363d] p-3.5 rounded-2xl shadow-2xl text-xs max-w-xs animate-in fade-in zoom-in-95 duration-100"
+          role="status"
+          className="pointer-events-none absolute z-40 bg-[#161b22]/95 backdrop-blur-md border border-[#30363d] p-3.5 rounded-2xl shadow-2xl text-xs max-w-[16rem] animate-in fade-in zoom-in-95 duration-100 hidden sm:block"
           style={{
-            left: `${Math.min(window.innerWidth - 260, tooltipPos.x + 60)}px`,
-            top: `${Math.min(window.innerHeight - 200, tooltipPos.y + 30)}px`,
+            left: `clamp(8px, ${Math.min(tooltipPos.x + 16, 480)}px, calc(100% - 17rem))`,
+            top: `clamp(8px, ${tooltipPos.y + 16}px, calc(100% - 13rem))`,
           }}
         >
           <div className="flex items-center gap-2.5 border-b border-[#30363d] pb-2 mb-2">

@@ -8,8 +8,7 @@ import {
   Anchor,
   MapPin, 
   ArrowRight,
-  Shield,
-  Compass
+  Shield
 } from 'lucide-react';
 import { Flag } from '../common/Flag';
 

@@ -1,4 +1,14 @@
 import { Country, CreditRating } from '../types/country';
+import { INITIAL_POLICIES } from '../data/policies';
+
+export const POLICY_ANNUAL_COSTS: Record<string, number> = Object.fromEntries(
+  INITIAL_POLICIES.map(p => [p.id, p.annualCost || 0])
+);
+
+export function calculateActivePoliciesCost(activePolicies?: string[]): number {
+  if (!activePolicies || activePolicies.length === 0) return 0;
+  return activePolicies.reduce((sum, pId) => sum + (POLICY_ANNUAL_COSTS[pId] || 0), 0);
+}
 
 export interface EconomyCalculationResult {
   monthlyRevenue: number;
@@ -79,6 +89,7 @@ export function processCountryEconomy(country: Country): EconomyCalculationResul
   // Custo de Manutenção Operacional de Megaprojetos Industriais Concluídos ($B/ano)
   const completedProjectsList = (country.industrialProjects || []).filter(p => p.isCompleted);
   const annualIndustrialMaintenance = completedProjectsList.reduce((sum, p) => sum + finiteOr(p.maintenanceCost, 0), 0);
+  const activePoliciesCost = calculateActivePoliciesCost(country.activePolicies);
 
   const baseExpenses = 
     budgetExpenses.defense +
@@ -90,6 +101,7 @@ export function processCountryEconomy(country: Country): EconomyCalculationResul
     budgetExpenses.intelligence +
     budgetExpenses.greenTransition +
     annualIndustrialMaintenance +
+    activePoliciesCost +
     (country.foreignAidBudget || 0);
 
   // 3. Juros da Dívida Pública Soberana ($B/ano)
@@ -359,4 +371,88 @@ export function processCountryEconomy(country: Country): EconomyCalculationResul
     lifeExpectancyDelta: +(newLifeExpectancy - finiteOr(country.lifeExpectancy, 70)).toFixed(3),
     populationDelta: newPopulation - currentPopulation,
   };
+}
+
+export interface FiscalBreakdown {
+  totalAnnualRevenue: number;
+  totalAnnualExpenses: number;
+  annualNetBalance: number;
+  monthlyNetBalance: number;
+  incomeTaxRev: number;
+  corpTaxRev: number;
+  vatRev: number;
+  tariffRev: number;
+  carbonRev: number;
+  baseExpenses: number;
+  activePoliciesCost: number;
+  annualIndustrialMaintenance: number;
+  annualDebtServicing: number;
+  bondYield: number;
+}
+
+export function calculateFiscalBreakdown(country: Country): FiscalBreakdown {
+  const gdp = Math.max(1, finiteOr(country.gdp, 1));
+  const { taxRates, budgetExpenses } = country;
+
+  const incomeTaxRev = gdp * 0.45 * (taxRates.incomeTax / 100);
+  const corpTaxRev = gdp * 0.25 * (taxRates.corporateTax / 100);
+  const vatRev = gdp * 0.50 * (taxRates.vat / 100);
+  const tariffRev = gdp * 0.18 * (taxRates.tariffs / 100);
+  const carbonRev = gdp * 0.05 * (taxRates.carbonTax / 100);
+
+  const collectionEfficiency = 1 - (country.corruption / 200);
+  const totalAnnualRevenue = (incomeTaxRev + corpTaxRev + vatRev + tariffRev + carbonRev) * collectionEfficiency;
+
+  const completedProjectsList = (country.industrialProjects || []).filter(p => p.isCompleted);
+  const annualIndustrialMaintenance = completedProjectsList.reduce((sum, p) => sum + finiteOr(p.maintenanceCost, 0), 0);
+  const activePoliciesCost = calculateActivePoliciesCost(country.activePolicies);
+
+  const baseExpenses = 
+    budgetExpenses.defense +
+    budgetExpenses.healthcare +
+    budgetExpenses.education +
+    budgetExpenses.infrastructure +
+    budgetExpenses.socialSafety +
+    budgetExpenses.researchTech +
+    budgetExpenses.intelligence +
+    budgetExpenses.greenTransition +
+    annualIndustrialMaintenance +
+    activePoliciesCost +
+    (country.foreignAidBudget || 0);
+
+  const ratingSpread = 
+    country.creditRating === 'AAA' ? 0.0 :
+    country.creditRating === 'AA' ? 0.4 :
+    country.creditRating === 'A' ? 0.9 :
+    country.creditRating === 'BBB' ? 1.8 :
+    country.creditRating === 'BB' ? 3.5 :
+    country.creditRating === 'B' ? 6.0 :
+    country.creditRating === 'CCC' ? 10.0 : 18.0;
+
+  const bondYield = country.interestRate + ratingSpread;
+  const annualDebtServicing = country.publicDebt * (bondYield / 100);
+  const totalAnnualExpenses = baseExpenses + annualDebtServicing;
+  const annualNetBalance = totalAnnualRevenue - totalAnnualExpenses;
+  const monthlyNetBalance = annualNetBalance / 12;
+
+  return {
+    totalAnnualRevenue,
+    totalAnnualExpenses,
+    annualNetBalance,
+    monthlyNetBalance,
+    incomeTaxRev,
+    corpTaxRev,
+    vatRev,
+    tariffRev,
+    carbonRev,
+    baseExpenses,
+    activePoliciesCost,
+    annualIndustrialMaintenance,
+    annualDebtServicing,
+    bondYield,
+  };
+}
+
+export function calculateMonthlyNetBalance(country: Country): number {
+  return calculateFiscalBreakdown(country).monthlyNetBalance;
 }

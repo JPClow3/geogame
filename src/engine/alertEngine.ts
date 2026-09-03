@@ -1,4 +1,4 @@
-import { GameState, GameAlert, AlertSeverity, AlertCategory } from '../types/game';
+import { GameState, GameAlert } from '../types/game';
 import { CommodityId } from '../types/trade';
 
 const COMMODITY_NAMES: Record<CommodityId, string> = {

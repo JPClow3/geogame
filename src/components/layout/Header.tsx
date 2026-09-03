@@ -14,7 +14,8 @@ import {
   Settings,
   Bell,
   Sparkles,
-  Gauge
+  Gauge,
+  BookOpen
 } from 'lucide-react';
 
 import { formatCurrency, getMonthName, getDefconColor } from '../../utils/formatters';
@@ -23,7 +24,9 @@ import { soundManager } from '../../utils/audio';
 import { GameAlert } from '../../types/game';
 import { SettingsModal } from '../modals/SettingsModal';
 import { FastForwardModal } from '../modals/FastForwardModal';
+import { CommanderGuideModal } from '../modals/CommanderGuideModal';
 import { AlertCenterDrawer } from './AlertCenterDrawer';
+import { calculateMonthlyNetBalance } from '../../engine/economyEngine';
 
 const SPEED_INTERVALS: Record<string, number> = {
   '1x': 3500,
@@ -42,6 +45,8 @@ export const Header: React.FC = () => {
     setIsAlertDrawerOpen,
     isFastForwardModalOpen,
     setIsFastForwardModalOpen,
+    isGuideModalOpen,
+    setIsGuideModalOpen,
     simulationSpeed,
     setSimulationSpeed,
     pauseOnCrisis,
@@ -57,7 +62,17 @@ export const Header: React.FC = () => {
   const defconRef = useRef<HTMLDivElement>(null);
   const speedRef = useRef<HTMLDivElement>(null);
 
-  // Close menus on click outside
+  // Atalho global Shift+Espaço (disparado pelo listener de teclado em App.tsx)
+  useEffect(() => {
+    const toggle = () => {
+      soundManager.playClick();
+      setIsAutoPlaying(prev => !prev);
+    };
+    window.addEventListener('pax-nulla:toggle-autoplay', toggle);
+    return () => window.removeEventListener('pax-nulla:toggle-autoplay', toggle);
+  }, []);
+
+  // Close menus on click outside ou Escape
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (defconRef.current && !defconRef.current.contains(e.target as Node)) {
@@ -67,13 +82,27 @@ export const Header: React.FC = () => {
         setShowSpeedMenu(false);
       }
     };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowDefconMenu(false);
+        setShowSpeedMenu(false);
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   const hasCriticalAlert = useMemo(() => {
     return (activeAlerts || []).some((a: GameAlert) => a.severity === 'critical');
   }, [activeAlerts]);
+
+  const monthlyNetBalance = useMemo(() => {
+    return player ? calculateMonthlyNetBalance(player) : 0;
+  }, [player]);
 
   // Auto-play ticker com velocidade configurável e salvaguardas
   useEffect(() => {
@@ -81,13 +110,12 @@ export const Header: React.FC = () => {
       return;
     }
 
-    if (pauseOnCrisis && (state.currentEvent || state.turnDebrief)) {
-      setIsAutoPlaying(false);
-      return;
-    }
-
     const intervalMs = SPEED_INTERVALS[simulationSpeed] || 3500;
     const timer = setInterval(() => {
+      if (pauseOnCrisis && (state.currentEvent || state.turnDebrief)) {
+        setIsAutoPlaying(false);
+        return;
+      }
       nextTurn();
     }, intervalMs);
 
@@ -104,7 +132,7 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="command-header bg-[#121824] border-b border-[#232f42] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 select-none relative z-30 shadow-md">
+    <header aria-label="Barra de comando nacional" className="command-header bg-[#121824] border-b border-[#232f42] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 select-none relative z-30 shadow-md">
       {/* 1. Identificação do País e Líder */}
       <div className="header-identity flex items-center gap-2.5 sm:gap-3 shrink-0">
         <Flag countryId={player.id} countryName={player.name} size="lg" className="shadow-md shrink-0" />
@@ -148,7 +176,9 @@ export const Header: React.FC = () => {
             soundManager.playClick();
             setShowDefconMenu(!showDefconMenu);
           }}
-          className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border font-mono font-bold text-xs transition-all shadow-sm active:scale-95 cursor-pointer ${defconStyle.bg} ${defconStyle.text} ${defconStyle.border}`}
+          aria-haspopup="menu"
+          aria-expanded={showDefconMenu}
+          className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 min-h-[40px] rounded-xl border font-mono font-bold text-xs transition-all shadow-sm active:scale-95 cursor-pointer ${defconStyle.bg} ${defconStyle.text} ${defconStyle.border}`}
           title="Nível de Prontidão e Defesa Nacional (Clique para alterar)"
         >
           <Shield className="w-3.5 h-3.5 shrink-0" />
@@ -157,7 +187,7 @@ export const Header: React.FC = () => {
         </button>
 
         {showDefconMenu && (
-          <div className="header-defcon-menu absolute top-full mt-1.5 left-0 w-64 bg-[#121824] border border-[#232f42] rounded-xl p-2 shadow-2xl z-50 animate-in fade-in zoom-in-95">
+          <div role="menu" aria-label="Níveis DEFCON" className="header-defcon-menu absolute top-full mt-1.5 left-0 w-64 bg-[#121824] border border-[#232f42] rounded-xl p-2 shadow-2xl z-50 animate-in fade-in zoom-in-95">
             <div className="text-[10px] font-bold text-slate-400 px-2 py-1 uppercase tracking-wider border-b border-[#232f42] mb-1">
               Doutrina de Prontidão (DEFCON)
             </div>
@@ -187,9 +217,13 @@ export const Header: React.FC = () => {
       </div>
 
       {/* 4. Indicadores Macroeconômicos em Tempo Real (Desktop Completo) */}
-      <div className="hidden xl:flex items-center gap-3.5 bg-[#0d131f] px-3.5 py-1.5 rounded-xl border border-[#232f42] shrink-0">
+      <div className="hidden xl:flex items-center gap-3 bg-[#0d131f] px-3.5 py-1.5 rounded-xl border border-[#232f42] shrink-0">
         {/* PIB */}
-        <div className="text-center" title="Produto Interno Bruto Nominal">
+        <button
+          onClick={() => { soundManager.playClick(); setActiveTab('economy'); }}
+          className="text-center hover:bg-[#182233] px-2 py-1 -my-1 rounded-lg transition cursor-pointer"
+          title="Produto Interno Bruto Nominal (Clique para abrir Economia)"
+        >
           <div className="text-[9px] text-slate-400 flex items-center justify-center gap-1 font-semibold leading-none">
             <TrendingUp className="w-3 h-3 text-emerald-400" />
             <span>PIB</span>
@@ -197,25 +231,38 @@ export const Header: React.FC = () => {
           <div className="text-xs font-mono font-bold text-white mt-0.5 tabular-nums">
             {formatCurrency(player.gdp)} <span className="text-[10px] text-emerald-400 font-semibold">({player.gdpGrowth > 0 ? `+${player.gdpGrowth}%` : `${player.gdpGrowth}%`})</span>
           </div>
-        </div>
+        </button>
 
         <div className="w-[1px] h-5 bg-[#232f42]" />
 
-        {/* Tesouro */}
-        <div className="text-center" title="Reservas Líquidas no Tesouro Nacional">
+        {/* Tesouro + Fluxo Mensal */}
+        <button
+          onClick={() => { soundManager.playClick(); setActiveTab('economy'); }}
+          className="text-center hover:bg-[#182233] px-2 py-1 -my-1 rounded-lg transition cursor-pointer"
+          title="Reservas Líquidas no Tesouro Nacional & Fluxo Mensal (Clique para abrir Economia)"
+        >
           <div className="text-[9px] text-slate-400 flex items-center justify-center gap-1 font-semibold leading-none">
             <DollarSign className="w-3 h-3 text-blue-400" />
             <span>TESOURO</span>
           </div>
-          <div className={`text-xs font-mono font-bold mt-0.5 tabular-nums ${player.treasury > 50 ? 'text-emerald-400' : player.treasury > 10 ? 'text-amber-400' : 'text-rose-400'}`}>
-            ${player.treasury.toFixed(1)}B
+          <div className="flex items-center justify-center gap-1.5 mt-0.5">
+            <span className={`text-xs font-mono font-bold tabular-nums ${player.treasury > 50 ? 'text-emerald-400' : player.treasury > 10 ? 'text-amber-400' : 'text-rose-400'}`}>
+              ${player.treasury.toFixed(1)}B
+            </span>
+            <span className={`text-[10px] font-mono font-bold ${monthlyNetBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+              ({monthlyNetBalance >= 0 ? `+$${monthlyNetBalance.toFixed(1)}B` : `-$${Math.abs(monthlyNetBalance).toFixed(1)}B`}/m)
+            </span>
           </div>
-        </div>
+        </button>
 
         <div className="w-[1px] h-5 bg-[#232f42]" />
 
         {/* Dívida Pública */}
-        <div className="text-center" title="Dívida Pública Bruta / % do PIB">
+        <button
+          onClick={() => { soundManager.playClick(); setActiveTab('economy'); }}
+          className="text-center hover:bg-[#182233] px-2 py-1 -my-1 rounded-lg transition cursor-pointer"
+          title="Dívida Pública Bruta / % do PIB (Clique para abrir Economia)"
+        >
           <div className="text-[9px] text-slate-400 flex items-center justify-center gap-1 font-semibold leading-none">
             <Percent className="w-3 h-3 text-amber-400" />
             <span>DÍVIDA</span>
@@ -223,12 +270,16 @@ export const Header: React.FC = () => {
           <div className="text-xs font-mono font-bold text-slate-200 mt-0.5 tabular-nums">
             {player.debtToGdp}% <span className="text-[10px] text-slate-400 font-semibold">({player.creditRating})</span>
           </div>
-        </div>
+        </button>
 
         <div className="w-[1px] h-5 bg-[#232f42]" />
 
         {/* Inflação */}
-        <div className="text-center" title="Inflação Anual">
+        <button
+          onClick={() => { soundManager.playClick(); setActiveTab('economy'); }}
+          className="text-center hover:bg-[#182233] px-2 py-1 -my-1 rounded-lg transition cursor-pointer"
+          title="Inflação Anual & Política Monetária (Clique para abrir Economia)"
+        >
           <div className="text-[9px] text-slate-400 flex items-center justify-center gap-1 font-semibold leading-none">
             <Flame className="w-3 h-3 text-rose-400" />
             <span>INFLAÇÃO</span>
@@ -236,12 +287,16 @@ export const Header: React.FC = () => {
           <div className={`text-xs font-mono font-bold mt-0.5 tabular-nums ${player.inflation < 5 ? 'text-emerald-400' : player.inflation < 12 ? 'text-amber-400' : 'text-rose-400'}`}>
             {player.inflation.toFixed(1)}%
           </div>
-        </div>
+        </button>
 
         <div className="w-[1px] h-5 bg-[#232f42]" />
 
         {/* Aprovação Popular */}
-        <div className="text-center" title="Aprovação Popular Média das Facções">
+        <button
+          onClick={() => { soundManager.playClick(); setActiveTab('politics'); }}
+          className="text-center hover:bg-[#182233] px-2 py-1 -my-1 rounded-lg transition cursor-pointer"
+          title="Aprovação Popular Média das Facções (Clique para abrir Política & Decretos)"
+        >
           <div className="text-[9px] text-slate-400 flex items-center justify-center gap-1 font-semibold leading-none">
             <Users className="w-3 h-3 text-indigo-400" />
             <span>APROVAÇÃO</span>
@@ -249,12 +304,16 @@ export const Header: React.FC = () => {
           <div className={`text-xs font-mono font-bold mt-0.5 tabular-nums ${player.approvalRating > 55 ? 'text-emerald-400' : player.approvalRating > 35 ? 'text-amber-400' : 'text-rose-400'}`}>
             {player.approvalRating}%
           </div>
-        </div>
+        </button>
 
         <div className="w-[1px] h-5 bg-[#232f42]" />
 
         {/* Estabilidade Nacional */}
-        <div className="text-center" title="Índice de Estabilidade e Ordem Constitucional">
+        <button
+          onClick={() => { soundManager.playClick(); setActiveTab('politics'); }}
+          className="text-center hover:bg-[#182233] px-2 py-1 -my-1 rounded-lg transition cursor-pointer"
+          title="Índice de Estabilidade e Ordem Constitucional (Clique para abrir Política)"
+        >
           <div className="text-[9px] text-slate-400 flex items-center justify-center gap-1 font-semibold leading-none">
             <Shield className="w-3 h-3 text-blue-400" />
             <span>ESTABILIDADE</span>
@@ -262,18 +321,26 @@ export const Header: React.FC = () => {
           <div className={`text-xs font-mono font-bold mt-0.5 tabular-nums ${player.stability > 60 ? 'text-emerald-400' : player.stability > 30 ? 'text-amber-400' : 'text-rose-500'}`}>
             {player.stability}%
           </div>
-        </div>
+        </button>
       </div>
 
       {/* 4b. Versão Compacta dos Indicadores em Telas Médias (md e lg) */}
       <div className="hidden md:flex xl:hidden items-center gap-2 bg-[#0d131f] px-2.5 py-1 rounded-xl border border-[#232f42] text-xs font-mono font-bold">
-        <span className="text-emerald-400">{formatCurrency(player.gdp)}</span>
+        <button onClick={() => { soundManager.playClick(); setActiveTab('economy'); }} className="text-emerald-400 hover:underline cursor-pointer">
+          {formatCurrency(player.gdp)}
+        </button>
         <span className="text-slate-600">•</span>
-        <span className={player.treasury > 20 ? 'text-emerald-400' : 'text-amber-400'}>${player.treasury.toFixed(0)}B</span>
+        <button onClick={() => { soundManager.playClick(); setActiveTab('economy'); }} className={`${player.treasury > 20 ? 'text-emerald-400' : 'text-amber-400'} hover:underline cursor-pointer`}>
+          ${player.treasury.toFixed(0)}B ({monthlyNetBalance >= 0 ? `+${monthlyNetBalance.toFixed(1)}` : `${monthlyNetBalance.toFixed(1)}`}/m)
+        </button>
         <span className="text-slate-600">•</span>
-        <span className="text-indigo-300">{player.approvalRating}% Aprov</span>
+        <button onClick={() => { soundManager.playClick(); setActiveTab('politics'); }} className="text-indigo-300 hover:underline cursor-pointer">
+          {player.approvalRating}% Aprov
+        </button>
         <span className="text-slate-600">•</span>
-        <span className={player.stability > 50 ? 'text-emerald-400' : 'text-rose-400'}>{player.stability}% Estab</span>
+        <button onClick={() => { soundManager.playClick(); setActiveTab('politics'); }} className={`${player.stability > 50 ? 'text-emerald-400' : 'text-rose-400'} hover:underline cursor-pointer`}>
+          {player.stability}% Estab
+        </button>
       </div>
 
       {/* 5. Ações Globais, Alertas & Controles de Simulação */}
@@ -284,7 +351,9 @@ export const Header: React.FC = () => {
             soundManager.playClick();
             setIsAlertDrawerOpen(!isAlertDrawerOpen);
           }}
-          className={`p-2 rounded-xl transition relative active:scale-95 border cursor-pointer ${
+          aria-label={`Central de alertas${activeAlerts.length > 0 ? `, ${activeAlerts.length} alertas ativos` : ', nenhum alerta'}`}
+          aria-expanded={isAlertDrawerOpen}
+          className={`p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl transition relative active:scale-95 border cursor-pointer ${
             hasCriticalAlert
               ? 'bg-rose-950/80 hover:bg-rose-900 text-rose-300 border-rose-500/50 shadow-sm shadow-rose-950 animate-pulse'
               : activeAlerts.length > 0
@@ -303,6 +372,20 @@ export const Header: React.FC = () => {
           )}
         </button>
 
+        {/* Botão de Manual de Comando / Guia */}
+        <button
+          onClick={() => {
+            soundManager.playClick();
+            setIsGuideModalOpen(true);
+          }}
+          aria-label="Abrir manual de comando estratégico"
+          className="header-guide p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-[#182233] hover:bg-[#223047] text-cyan-300 hover:text-white border border-[#232f42] transition active:scale-95 cursor-pointer gap-1.5"
+          title="Manual de Comando Estratégico (Tecla H ou ?)"
+        >
+          <BookOpen className="w-4 h-4 text-cyan-400" />
+          <span className="hidden 2xl:inline text-xs font-mono font-bold">GUIA</span>
+        </button>
+
         {/* Botão de Avanço Rápido (Multi-Turnos) */}
         <button
           onClick={() => {
@@ -319,11 +402,14 @@ export const Header: React.FC = () => {
         {/* Seletor de Velocidade do Auto-Play */}
         <div className="relative" ref={speedRef}>
           <button
-            onClick={() => {
-              soundManager.playClick();
-              setShowSpeedMenu(!showSpeedMenu);
-            }}
-            className="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[#182233] hover:bg-[#223047] text-slate-300 border border-[#232f42] text-xs font-mono font-bold transition cursor-pointer"
+          onClick={() => {
+            soundManager.playClick();
+            setShowSpeedMenu(!showSpeedMenu);
+          }}
+          aria-haspopup="menu"
+          aria-expanded={showSpeedMenu}
+          aria-label={`Velocidade da simulação: ${simulationSpeed}`}
+          className="flex items-center gap-1 px-2.5 py-2 min-h-[40px] rounded-xl bg-[#182233] hover:bg-[#223047] text-slate-300 border border-[#232f42] text-xs font-mono font-bold transition cursor-pointer"
             title="Velocidade da Simulação Contínua"
           >
             <Gauge className="w-3.5 h-3.5 text-blue-400 shrink-0" />
@@ -362,12 +448,14 @@ export const Header: React.FC = () => {
         {/* Auto-Play / Simulação Contínua */}
         <button
           onClick={toggleAutoPlay}
-          className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold font-mono transition border active:scale-95 cursor-pointer ${
+          aria-pressed={isAutoPlaying}
+          aria-label={isAutoPlaying ? 'Pausar simulação contínua' : 'Iniciar simulação contínua'}
+          className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold font-mono transition border active:scale-95 cursor-pointer ${
             isAutoPlaying
               ? 'bg-amber-950/80 text-amber-300 border-amber-500/50 animate-pulse'
               : 'bg-[#182233] hover:bg-[#223047] text-slate-300 border-[#232f42]'
           }`}
-          title={isAutoPlaying ? 'Pausar Simulação (Shift+Espaço)' : 'Executar Simulação Contínua (Shift+Espaço)'}
+          title={isAutoPlaying ? 'Pausar simulação contínua (Shift+Espaço)' : 'Executar simulação contínua (Shift+Espaço)'}
         >
           {isAutoPlaying ? <Pause className="w-3.5 h-3.5" /> : <FastForward className="w-3.5 h-3.5 text-blue-400" />}
           <span className="header-action-label">{isAutoPlaying ? 'PAUSAR' : 'AUTO'}</span>
@@ -379,8 +467,9 @@ export const Header: React.FC = () => {
             soundManager.playClick();
             setShowSettingsModal(true);
           }}
-          className="header-settings p-2 rounded-xl bg-[#182233] hover:bg-[#223047] text-slate-300 hover:text-white border border-[#232f42] transition active:scale-95 cursor-pointer"
-          title="Configurações e Saves (Tecla S)"
+          aria-label="Abrir configurações e saves"
+          className="header-settings p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-[#182233] hover:bg-[#223047] text-slate-300 hover:text-white border border-[#232f42] transition active:scale-95 cursor-pointer"
+          title="Configurações, saves e volume"
         >
           <Settings className="w-4 h-4 text-blue-400" />
         </button>
@@ -391,12 +480,16 @@ export const Header: React.FC = () => {
             soundManager.playTurnAdvance();
             nextTurn();
           }}
-          className="header-advance flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wide shadow-md shadow-blue-900/30 border border-blue-400/40 transition active:scale-95 ml-0.5 sm:ml-1 cursor-pointer shrink-0"
+          aria-label="Avançar um mês no jogo"
+          className="header-advance flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[40px] rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wide shadow-md shadow-blue-900/30 border border-blue-400/40 transition active:scale-95 ml-0.5 sm:ml-1 cursor-pointer shrink-0"
           title="Avançar 1 Mês (Barra de Espaço)"
         >
           <Play className="w-3.5 h-3.5 fill-current shrink-0" />
           <span className="whitespace-nowrap hidden sm:inline">AVANÇAR MÊS</span>
           <span className="whitespace-nowrap sm:hidden">AVANÇAR</span>
+          <span className="hidden lg:inline text-[9px] px-1.5 py-0.2 rounded bg-blue-700/90 text-blue-100 font-mono font-semibold">
+            Espaço
+          </span>
         </button>
       </div>
 
@@ -410,6 +503,12 @@ export const Header: React.FC = () => {
       <FastForwardModal
         isOpen={isFastForwardModalOpen}
         onClose={() => setIsFastForwardModalOpen(false)}
+      />
+
+      {/* Manual de Comando Estratégico */}
+      <CommanderGuideModal
+        isOpen={isGuideModalOpen}
+        onClose={() => setIsGuideModalOpen(false)}
       />
 
       {/* Gaveta de Alertas */}

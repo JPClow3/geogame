@@ -17,24 +17,21 @@ import {
   Cpu, 
   Clock, 
   AlertTriangle, 
-  Layers, 
   CheckCircle2, 
-  X,
   Compass
 } from 'lucide-react';
 import { 
   calculateTheaterPowerScores, 
   calculateSecondStrikeCapability, 
-  getMilitaryDoctrineModifiers, 
   isLandlocked,
   PROCUREMENT_CATALOG
 } from '../../engine/militaryEngine';
-import { getDefconColor, formatCurrency } from '../../utils/formatters';
+import { getDefconColor } from '../../utils/formatters';
 import { Flag } from '../common/Flag';
 import { soundManager } from '../../utils/audio';
 import { DiplomaticActionType } from '../../types/diplomacy';
 import { MilitaryUnitType } from '../../types/country';
-import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
+import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
@@ -63,7 +60,6 @@ export const MilitaryDashboard: React.FC = () => {
   const { armedForces } = player;
   const theaterScores = calculateTheaterPowerScores(player);
   const secondStrike = calculateSecondStrikeCapability(player);
-  const doctrineModifiers = getMilitaryDoctrineModifiers(armedForces.doctrine);
   const defconStyle = getDefconColor(player.defcon);
   const otherCountries = Object.values(state.countries).filter(c => c.id !== player.id);
   const isPlayerLandlocked = isLandlocked(player.id);
@@ -99,7 +95,7 @@ export const MilitaryDashboard: React.FC = () => {
   const targetCountry = state.countries[targetNuclearCountryId];
 
   return (
-    <div className="p-4 sm:p-5 space-y-5 overflow-y-auto max-h-[calc(100vh-80px)] custom-scrollbar">
+    <div className="p-4 sm:p-5 space-y-5 h-full overflow-y-auto custom-scrollbar">
       {/* 1. Header da Sala de Guerra / Comando das Forças Armadas */}
       <Card variant="glass" className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div>

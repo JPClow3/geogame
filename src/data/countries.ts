@@ -3752,6 +3752,12 @@ export const INITIAL_MAJOR_COUNTRIES: Record<string, Country> = {
   },
 };
 
+const LANDLOCKED_COUNTRY_SET = new Set([
+  'AFG', 'AUT', 'BOL', 'BWA', 'BFA', 'CAF', 'TCD', 'CZE', 'ETH', 'HUN',
+  'KAZ', 'LAO', 'LUX', 'MWI', 'MLI', 'MNG', 'NER', 'PRY', 'RWA', 'SRB',
+  'SVK', 'SSD', 'CHE', 'UGA', 'UZB', 'ZMB', 'ZWE',
+]);
+
 // Gerador dinâmico e inteligente para todos os demais 160+ países presentes no GeoJSON
 export function generateFallbackCountry(id: string, name: string, continent: string, popEst?: number, gdpEst?: number): Country {
   const pop = popEst && popEst > 10000 ? popEst : 15000000;
@@ -3826,7 +3832,7 @@ export function generateFallbackCountry(id: string, name: string, continent: str
       activePersonnel: Math.max(10000, Math.round(pop * 0.003)),
       reservePersonnel: Math.max(15000, Math.round(pop * 0.005)),
       armyDivisions: Math.max(2, Math.round(gdp / 150)),
-      navalFleets: Math.max(2, Math.round(gdp / 100)),
+      navalFleets: LANDLOCKED_COUNTRY_SET.has(id) ? 0 : Math.max(2, Math.round(gdp / 100)),
       aircraftCarriers: 0,
       submarines: 0,
       airWings: Math.max(2, Math.round(gdp / 200)),

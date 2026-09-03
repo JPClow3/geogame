@@ -354,6 +354,16 @@ export function simulateGlobalTradeTurn(state: GameState): {
     }
 
     country.tradeBalanceMonthly = +(countryMonthlyRevenue - countryMonthlyExpenses).toFixed(2);
+
+    if (country.resourceProfiles) {
+      country.strategicResources = {
+        oil: Math.round(country.resourceProfiles.oil?.exportSurplus ?? 0),
+        gas: Math.round(country.resourceProfiles.gas?.exportSurplus ?? 0),
+        agriculture: Math.round(country.resourceProfiles.agriculture?.exportSurplus ?? 0),
+        minerals: Math.round(country.resourceProfiles.criticalMinerals?.exportSurplus ?? 0),
+        techChips: Math.round(country.resourceProfiles.techChips?.exportSurplus ?? 0),
+      };
+    }
   }
 
   // 5. Calcular Choques Geopolíticos Dinâmicos e Ajustar Preços Globais de Commodities

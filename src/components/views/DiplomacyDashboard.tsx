@@ -91,7 +91,7 @@ export const DiplomacyDashboard: React.FC = () => {
   };
 
   return (
-    <div className="p-5 space-y-6 overflow-y-auto max-h-[calc(100vh-80px)] custom-scrollbar">
+    <div className="p-5 space-y-6 h-full overflow-y-auto custom-scrollbar">
       {/* 1. Header Diplomático & Resumo de Prestígio */}
       <div className="bg-[#161b22] p-5 rounded-2xl border border-[#30363d] shadow-md flex flex-wrap items-center justify-between gap-4">
         <div>

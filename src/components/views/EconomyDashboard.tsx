@@ -4,19 +4,18 @@ import {
   Landmark, 
   Receipt, 
   Building2, 
-  Heart, 
-  GraduationCap, 
-  Truck, 
   ShieldAlert, 
-  Cpu, 
   TrendingUp, 
-  Scale,
   Minus,
-  Plus
+  Plus,
+  Sparkles,
+  CheckCircle2,
+  Shield
 } from 'lucide-react';
-import { getCreditRatingColor, formatCurrency } from '../../utils/formatters';
+import { getCreditRatingColor } from '../../utils/formatters';
+import { calculateFiscalBreakdown } from '../../engine/economyEngine';
 import { soundManager } from '../../utils/audio';
-import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
+import { Card, CardHeader, CardTitle } from '../ui/Card';
 import { Slider } from '../ui/Slider';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -29,30 +28,26 @@ export const EconomyDashboard: React.FC = () => {
 
   const { taxRates, budgetExpenses, gdp } = player;
 
-  // Cálculos de Projeção em Tempo Real
-  const incomeTaxRev = gdp * 0.45 * (taxRates.incomeTax / 100);
-  const corpTaxRev = gdp * 0.25 * (taxRates.corporateTax / 100);
-  const vatRev = gdp * 0.50 * (taxRates.vat / 100);
-  const tariffRev = gdp * 0.18 * (taxRates.tariffs / 100);
-  const carbonRev = gdp * 0.05 * (taxRates.carbonTax / 100);
-  const efficiency = 1 - (player.corruption / 200);
-  const totalAnnualRevenue = (incomeTaxRev + corpTaxRev + vatRev + tariffRev + carbonRev) * efficiency;
+  // Projeção Fiscal Integral Unificada com o Motor Econômico
+  const fiscal = calculateFiscalBreakdown(player);
+  const {
+    totalAnnualRevenue,
+    totalAnnualExpenses,
+    annualNetBalance,
+    monthlyNetBalance,
+    incomeTaxRev,
+    corpTaxRev,
+    vatRev,
+    tariffRev,
+    carbonRev,
+    baseExpenses: totalBaseExpenses,
+    activePoliciesCost,
+    annualIndustrialMaintenance,
+    annualDebtServicing,
+    bondYield,
+  } = fiscal;
 
   const completedIndustrialProjects = (player.industrialProjects || []).filter(p => p.isCompleted);
-  const annualIndustrialMaintenance = completedIndustrialProjects.reduce((sum, p) => sum + (p.maintenanceCost || 0), 0);
-
-  const totalBaseExpenses = 
-    budgetExpenses.defense +
-    budgetExpenses.healthcare +
-    budgetExpenses.education +
-    budgetExpenses.infrastructure +
-    budgetExpenses.socialSafety +
-    budgetExpenses.researchTech +
-    budgetExpenses.intelligence +
-    budgetExpenses.greenTransition +
-    annualIndustrialMaintenance +
-    (player.foreignAidBudget || 0);
-
   const ratingSpread = 
     player.creditRating === 'AAA' ? 0.0 :
     player.creditRating === 'AA' ? 0.4 :
@@ -62,47 +57,167 @@ export const EconomyDashboard: React.FC = () => {
     player.creditRating === 'B' ? 6.0 :
     player.creditRating === 'CCC' ? 10.0 : 18.0;
 
-  const bondYield = player.interestRate + ratingSpread;
-  const annualDebtServicing = player.publicDebt * (bondYield / 100);
-  const totalAnnualExpenses = totalBaseExpenses + annualDebtServicing;
-
-  const annualNetBalance = totalAnnualRevenue - totalAnnualExpenses;
-  const monthlyNetBalance = annualNetBalance / 12;
-
   const ratingColor = getCreditRatingColor(player.creditRating);
 
+  const applyBudgetPreset = (preset: 'balanced' | 'defense' | 'growth' | 'austerity') => {
+    soundManager.playClick();
+    const g = player.gdp;
+
+    if (preset === 'balanced') {
+      updateTaxRates({
+        incomeTax: 24,
+        corporateTax: 20,
+        vat: 18,
+        tariffs: 8,
+        carbonTax: 10,
+      });
+      updateBudgetExpenses({
+        healthcare: Math.max(5, Math.round(g * 0.07)),
+        education: Math.max(5, Math.round(g * 0.05)),
+        defense: Math.max(5, Math.round(g * 0.035)),
+        infrastructure: Math.max(5, Math.round(g * 0.03)),
+        socialSafety: Math.max(5, Math.round(g * 0.06)),
+        researchTech: Math.max(2, Math.round(g * 0.015)),
+        intelligence: Math.max(1, Math.round(g * 0.005)),
+        greenTransition: Math.max(1, Math.round(g * 0.008)),
+      });
+    } else if (preset === 'defense') {
+      updateTaxRates({
+        incomeTax: 26,
+        corporateTax: 22,
+        vat: 20,
+        tariffs: 12,
+        carbonTax: 5,
+      });
+      updateBudgetExpenses({
+        healthcare: Math.max(5, Math.round(g * 0.06)),
+        education: Math.max(5, Math.round(g * 0.04)),
+        defense: Math.max(10, Math.round(g * 0.06)),
+        infrastructure: Math.max(5, Math.round(g * 0.025)),
+        socialSafety: Math.max(5, Math.round(g * 0.04)),
+        researchTech: Math.max(3, Math.round(g * 0.02)),
+        intelligence: Math.max(2, Math.round(g * 0.01)),
+        greenTransition: Math.max(1, Math.round(g * 0.005)),
+      });
+    } else if (preset === 'growth') {
+      updateTaxRates({
+        incomeTax: 20,
+        corporateTax: 14,
+        vat: 16,
+        tariffs: 6,
+        carbonTax: 5,
+      });
+      updateBudgetExpenses({
+        healthcare: Math.max(5, Math.round(g * 0.065)),
+        education: Math.max(5, Math.round(g * 0.06)),
+        defense: Math.max(5, Math.round(g * 0.025)),
+        infrastructure: Math.max(8, Math.round(g * 0.05)),
+        socialSafety: Math.max(5, Math.round(g * 0.05)),
+        researchTech: Math.max(4, Math.round(g * 0.03)),
+        intelligence: Math.max(1, Math.round(g * 0.004)),
+        greenTransition: Math.max(2, Math.round(g * 0.015)),
+      });
+    } else if (preset === 'austerity') {
+      updateTaxRates({
+        incomeTax: 28,
+        corporateTax: 24,
+        vat: 22,
+        tariffs: 10,
+        carbonTax: 12,
+      });
+      updateBudgetExpenses({
+        healthcare: Math.max(5, Math.round(g * 0.05)),
+        education: Math.max(4, Math.round(g * 0.035)),
+        defense: Math.max(4, Math.round(g * 0.02)),
+        infrastructure: Math.max(3, Math.round(g * 0.015)),
+        socialSafety: Math.max(4, Math.round(g * 0.04)),
+        researchTech: Math.max(1, Math.round(g * 0.008)),
+        intelligence: Math.max(1, Math.round(g * 0.003)),
+        greenTransition: Math.max(1, Math.round(g * 0.004)),
+      });
+    }
+  };
+
   return (
-    <div className="p-4 sm:p-5 space-y-6 overflow-y-auto max-h-[calc(100vh-80px)] custom-scrollbar">
-      {/* 1. Painel de Balanço Fiscal Projetado */}
-      <Card variant="glass" className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="text-xs text-slate-400 uppercase font-semibold flex items-center gap-1.5">
-            <Landmark className="w-4 h-4 text-cyan-400" />
-            Balanço Fiscal & Contas Públicas (Projeção Anual)
-          </div>
-          <div className="flex items-center gap-3 mt-1.5 flex-wrap">
-            <div className={`text-2xl sm:text-3xl font-mono font-bold tabular-nums ${annualNetBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-              {annualNetBalance >= 0 ? `+$${annualNetBalance.toFixed(1)}B` : `-$${Math.abs(annualNetBalance).toFixed(1)}B`} / ano
+    <div className="p-4 sm:p-5 space-y-6 h-full overflow-y-auto custom-scrollbar">
+      {/* 1. Painel de Balanço Fiscal Projetado & Presets */}
+      <Card variant="glass" className="p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="text-xs text-slate-400 uppercase font-semibold flex items-center gap-1.5 font-mono">
+              <Landmark className="w-4 h-4 text-cyan-400" />
+              Balanço Fiscal & Contas Públicas (Projeção Anual)
             </div>
-            <Badge variant={annualNetBalance >= 0 ? 'success' : 'destructive'} className="font-mono font-bold text-xs">
-              {annualNetBalance >= 0 ? 'SUPERÁVIT FISCAL' : 'DÉFICIT FISCAL'}
-            </Badge>
+            <div className="flex items-center gap-3 mt-1.5 flex-wrap">
+              <div className={`text-2xl sm:text-3xl font-mono font-bold tabular-nums ${annualNetBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                {annualNetBalance >= 0 ? `+$${annualNetBalance.toFixed(1)}B` : `-$${Math.abs(annualNetBalance).toFixed(1)}B`} / ano
+              </div>
+              <Badge variant={annualNetBalance >= 0 ? 'success' : 'destructive'} className="font-mono font-bold text-xs">
+                {annualNetBalance >= 0 ? 'SUPERÁVIT FISCAL' : 'DÉFICIT FISCAL'}
+              </Badge>
+            </div>
+            <p className="text-xs text-slate-400 mt-1">
+              Impacto mensal estimado no Tesouro: <strong className={`font-mono ${monthlyNetBalance >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                {monthlyNetBalance >= 0 ? `+$${monthlyNetBalance.toFixed(2)}B` : `-$${Math.abs(monthlyNetBalance).toFixed(2)}B`}
+              </strong>
+            </p>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Impacto mensal estimado no Tesouro: <strong className={`font-mono ${monthlyNetBalance >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
-              {monthlyNetBalance >= 0 ? `+$${monthlyNetBalance.toFixed(2)}B` : `-$${Math.abs(monthlyNetBalance).toFixed(2)}B`}
-            </strong>
-          </p>
+
+          <div className="flex items-center gap-3">
+            <div className="bg-[#0d131f] px-4 py-2.5 rounded-xl border border-[#232f42] text-right">
+              <div className="text-[10px] text-slate-400 uppercase font-semibold">Arrecadação Total</div>
+              <div className="text-base font-mono font-bold text-emerald-400 tabular-nums">${totalAnnualRevenue.toFixed(1)}B</div>
+            </div>
+            <div className="bg-[#0d131f] px-4 py-2.5 rounded-xl border border-[#232f42] text-right">
+              <div className="text-[10px] text-slate-400 uppercase font-semibold">Despesas + Juros</div>
+              <div className="text-base font-mono font-bold text-rose-400 tabular-nums">${totalAnnualExpenses.toFixed(1)}B</div>
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="bg-[#0d131f] px-4 py-2.5 rounded-xl border border-[#232f42] text-right">
-            <div className="text-[10px] text-slate-400 uppercase font-semibold">Arrecadação Total</div>
-            <div className="text-base font-mono font-bold text-emerald-400 tabular-nums">${totalAnnualRevenue.toFixed(1)}B</div>
+        {/* Barra de Políticas Orçamentárias Pré-definidas (Presets 1-Click) */}
+        <div className="pt-3 border-t border-[#232f42] flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-slate-300 font-semibold flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+            <span>Diretrizes Orçamentárias Rápidas (1-Clique):</span>
           </div>
-          <div className="bg-[#0d131f] px-4 py-2.5 rounded-xl border border-[#232f42] text-right">
-            <div className="text-[10px] text-slate-400 uppercase font-semibold">Despesas + Juros</div>
-            <div className="text-base font-mono font-bold text-rose-400 tabular-nums">${totalAnnualExpenses.toFixed(1)}B</div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => applyBudgetPreset('balanced')}
+              className="px-3 py-1.5 rounded-xl bg-[#0d131f] hover:bg-[#182233] border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+              title="Ajusta automaticamente alíquotas e despesas para equilibrar as contas públicas com superávit moderado"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Equilibrar Contas</span>
+            </button>
+
+            <button
+              onClick={() => applyBudgetPreset('growth')}
+              className="px-3 py-1.5 rounded-xl bg-[#0d131f] hover:bg-[#182233] border border-blue-500/40 text-blue-300 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+              title="Reduz impostos sobre empresas e expande investimentos em Infraestrutura, Educação e Inovação"
+            >
+              <TrendingUp className="w-3.5 h-3.5 text-blue-400" />
+              <span>Desenvolvimentista</span>
+            </button>
+
+            <button
+              onClick={() => applyBudgetPreset('defense')}
+              className="px-3 py-1.5 rounded-xl bg-[#0d131f] hover:bg-[#182233] border border-rose-500/40 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+              title="Maximiza o orçamento das Forças Armadas e Inteligência, ajustando receitas para sustentar a mobilização"
+            >
+              <Shield className="w-3.5 h-3.5 text-rose-400" />
+              <span>Orçamento de Defesa</span>
+            </button>
+
+            <button
+              onClick={() => applyBudgetPreset('austerity')}
+              className="px-3 py-1.5 rounded-xl bg-[#0d131f] hover:bg-[#182233] border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+              title="Corta gastos discricionários e prioriza superávit forte para conter inflação e blindar a nota de crédito"
+            >
+              <Landmark className="w-3.5 h-3.5 text-amber-400" />
+              <span>Austeridade Fiscal</span>
+            </button>
           </div>
         </div>
       </Card>
@@ -315,6 +430,17 @@ export const EconomyDashboard: React.FC = () => {
                 Manutenção do Parque Industrial ({completedIndustrialProjects.length} instalações):
               </span>
               <span className="font-mono font-bold text-rose-400 tabular-nums">${annualIndustrialMaintenance.toFixed(2)}B / ano</span>
+            </div>
+          )}
+
+          {/* Custo de Políticas e Decretos Ativos */}
+          {activePoliciesCost > 0 && (
+            <div className="pt-2 border-t border-[#232f42] flex justify-between items-center text-xs">
+              <span className="text-slate-400 flex items-center gap-1.5">
+                <Landmark className="w-3.5 h-3.5 text-blue-400" />
+                Custo de Decretos em Vigor ({player.activePolicies.length} leis):
+              </span>
+              <span className="font-mono font-bold text-rose-400 tabular-nums">${activePoliciesCost.toFixed(2)}B / ano</span>
             </div>
           )}
         </Card>

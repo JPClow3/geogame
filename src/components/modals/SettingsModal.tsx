@@ -13,18 +13,13 @@ import {
   Info,
   Sliders,
   Keyboard,
-  Clock,
   Trash2,
-  CheckCircle2,
-  Gauge,
-  Shield,
-  Layers,
   Sparkles
 } from 'lucide-react';
 
 import { soundManager } from '../../utils/audio';
 import { Flag } from '../common/Flag';
-import { formatCurrency, getMonthName } from '../../utils/formatters';
+import { getMonthName } from '../../utils/formatters';
 
 interface SettingsModalProps {
   isOpen: boolean;

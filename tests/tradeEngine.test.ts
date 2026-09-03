@@ -232,3 +232,25 @@ test('5. Bilateral Trade Deal Renegotiation validates updates and modifies activ
   assert.equal(updatedDeal.remainingMonths, 36);
   assert.equal(updatedDeal.isAutoRenew, true);
 });
+
+test('6. simulateGlobalTradeTurn synchronizes country.strategicResources from resourceProfiles', () => {
+  const state = createMockGameState();
+
+  // Verify before simulation
+  const result = simulateGlobalTradeTurn(state);
+  const updatedPlayer = result.updatedCountries.BRA;
+
+  assert.ok(updatedPlayer.strategicResources);
+  assert.equal(
+    updatedPlayer.strategicResources.oil,
+    Math.round(updatedPlayer.resourceProfiles!.oil.exportSurplus)
+  );
+  assert.equal(
+    updatedPlayer.strategicResources.agriculture,
+    Math.round(updatedPlayer.resourceProfiles!.agriculture.exportSurplus)
+  );
+  assert.equal(
+    updatedPlayer.strategicResources.techChips,
+    Math.round(updatedPlayer.resourceProfiles!.techChips.exportSurplus)
+  );
+});

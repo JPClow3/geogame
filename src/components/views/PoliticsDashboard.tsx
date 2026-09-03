@@ -16,6 +16,7 @@ export const PoliticsDashboard: React.FC = () => {
   const { state, togglePolicy } = useGame();
   const player = state.countries[state.playerCountryId];
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [selectedStatus, setSelectedStatus] = useState<'ALL' | 'ACTIVE' | 'AVAILABLE' | 'LOCKED'>('ALL');
   const [search, setSearch] = useState('');
   const [feedback, setFeedback] = useState<{ success: boolean; message: string } | null>(null);
 
@@ -28,13 +29,25 @@ export const PoliticsDashboard: React.FC = () => {
   };
 
   const filteredPolicies = state.policies.filter(p => {
+    const isActive = player.activePolicies.includes(p.id);
+    const hasStability = (player.stability || 0) >= (p.requiredStability || 0);
+    const isBlockedByIncompatible = (p.incompatibleWith || []).some(id => player.activePolicies.includes(id));
+    const isAvailable = !isActive && hasStability && !isBlockedByIncompatible;
+    const isLocked = !isActive && (!hasStability || isBlockedByIncompatible);
+
     const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) || p.description.toLowerCase().includes(search.toLowerCase());
     const matchesCat = selectedCategory === 'ALL' || p.category === selectedCategory;
-    return matchesSearch && matchesCat;
+    const matchesStatus = 
+      selectedStatus === 'ALL' ? true :
+      selectedStatus === 'ACTIVE' ? isActive :
+      selectedStatus === 'AVAILABLE' ? isAvailable :
+      isLocked;
+
+    return matchesSearch && matchesCat && matchesStatus;
   });
 
   const categories = [
-    { id: 'ALL', label: 'Todas as Políticas' },
+    { id: 'ALL', label: 'Todas as Categorias' },
     { id: 'Economia', label: 'Economia' },
     { id: 'Defesa', label: 'Defesa' },
     { id: 'Sociedade', label: 'Sociedade' },
@@ -50,7 +63,7 @@ export const PoliticsDashboard: React.FC = () => {
     'bg-purple-500/20 text-purple-300 border-purple-500/40';
 
   return (
-    <div className="p-5 space-y-6 overflow-y-auto max-h-[calc(100vh-80px)] custom-scrollbar">
+    <div className="p-5 space-y-6 h-full overflow-y-auto custom-scrollbar">
       {/* 1. Header do Gabinete de Governança */}
       <div className="bg-[#161b22] p-5 rounded-2xl border border-[#30363d] shadow-md flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -219,6 +232,38 @@ export const PoliticsDashboard: React.FC = () => {
               ))}
             </div>
           </div>
+        </div>
+
+        {/* Filtros por Status (Todas, Em Vigor, Disponíveis, Bloqueadas) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#232f42] pt-3">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[11px] text-slate-400 font-semibold mr-1">Status:</span>
+            {[
+              { id: 'ALL', label: `Todas (${state.policies.length})` },
+              { id: 'ACTIVE', label: `Em Vigor (${player.activePolicies.length})` },
+              { id: 'AVAILABLE', label: 'Disponíveis para Promulgar' },
+              { id: 'LOCKED', label: 'Bloqueadas / Incompatíveis' },
+            ].map(st => (
+              <button
+                key={st.id}
+                onClick={() => {
+                  soundManager.playClick();
+                  setSelectedStatus(st.id as any);
+                }}
+                className={`px-3 py-1 rounded-xl text-xs font-semibold transition border cursor-pointer ${
+                  selectedStatus === st.id
+                    ? 'bg-blue-600 text-white border-blue-400 shadow-sm shadow-blue-950'
+                    : 'bg-[#0d1117] text-slate-400 border-[#30363d] hover:bg-[#21262d] hover:text-white'
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+
+          <span className="text-[11px] font-mono text-slate-400">
+            Exibindo: <strong className="text-white">{filteredPolicies.length}</strong> de {state.policies.length} decretos
+          </span>
         </div>
 
 

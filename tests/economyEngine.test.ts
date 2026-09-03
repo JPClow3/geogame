@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { INITIAL_MAJOR_COUNTRIES } from '../src/data/countries';
-import { processCountryEconomy } from '../src/engine/economyEngine';
+import { 
+  processCountryEconomy, 
+  calculateFiscalBreakdown, 
+  calculateActivePoliciesCost,
+  calculateMonthlyNetBalance 
+} from '../src/engine/economyEngine';
 import type { Country } from '../src/types/country';
 
 function cloneCountry(country: Country): Country {
@@ -128,4 +133,40 @@ test('derived metrics stay bounded and processing does not mutate the input coun
   assert.ok(updated.hdi >= 0.4 && updated.hdi <= 0.99);
   assert.ok(updated.lifeExpectancy >= 40 && updated.lifeExpectancy <= 95);
   assert.ok(updated.population >= 1_000);
+});
+
+test('active policy annual ongoing costs are calculated and increase expenses/deduct treasury', () => {
+  const withoutPolicy = brazil();
+  withoutPolicy.activePolicies = [];
+
+  const withPolicies = brazil();
+  // POL_UNIVERSAL_BASIC_INCOME (cost: 35B/yr) + POL_REDUCE_CORP_TAX (cost: 8B/yr)
+  withPolicies.activePolicies = ['POL_UNIVERSAL_BASIC_INCOME', 'POL_REDUCE_CORP_TAX'];
+
+  const policyCosts = calculateActivePoliciesCost(withPolicies.activePolicies);
+  assert.equal(policyCosts, 43); // 35 + 8
+
+  const resWithout = processCountryEconomy(withoutPolicy);
+  const resWith = processCountryEconomy(withPolicies);
+
+  // Annual expenses should be higher by exactly $43B
+  assert.equal(+(resWith.annualExpenses - resWithout.annualExpenses).toFixed(1), 43.0);
+  // Monthly net balance must reflect the policy cost (~$3.58B/mo less)
+  assert.ok(resWith.monthlyNetBalance < resWithout.monthlyNetBalance);
+  assert.equal(+(resWithout.monthlyNetBalance - resWith.monthlyNetBalance).toFixed(2), +(43 / 12).toFixed(2));
+});
+
+test('calculateFiscalBreakdown unifies all budget outlays, corruption efficiency and sovereign bond yields', () => {
+  const country = brazil();
+  country.activePolicies = ['POL_CARBON_TAX_CREDITS']; // 3B/yr
+  const breakdown = calculateFiscalBreakdown(country);
+
+  assert.ok(breakdown.totalAnnualRevenue > 0);
+  assert.ok(breakdown.totalAnnualExpenses > 0);
+  assert.equal(breakdown.activePoliciesCost, 3);
+  assert.equal(breakdown.monthlyNetBalance, calculateMonthlyNetBalance(country));
+  assert.equal(
+    +(breakdown.totalAnnualRevenue - breakdown.totalAnnualExpenses).toFixed(1),
+    +breakdown.annualNetBalance.toFixed(1)
+  );
 });

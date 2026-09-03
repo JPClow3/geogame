@@ -52,8 +52,32 @@
 
 button:focus-visible,
 input:focus-visible,
-[role='button']:focus-visible {
+[role='button']:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
   outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Skip link — visível apenas ao focar via teclado */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 12px;
+  z-index: 100;
+  background: #2563eb;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 10px 16px;
+  border-radius: 10px;
+  transition: top 0.15s ease;
+  text-decoration: none;
+}
+.skip-link:focus-visible {
+  top: 12px;
+  outline: 2px solid #fff;
   outline-offset: 2px;
 }
 
@@ -292,14 +316,35 @@ input:focus-visible,
 
 /* Animations */
 @keyframes news-ticker {
-  0% { transform: translateX(100%); }
-  100% { transform: translateX(-100%); }
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
 }
 
 .animate-ticker {
   display: inline-flex;
+  width: max-content;
   white-space: nowrap;
-  animation: news-ticker 50s linear infinite;
+  animation: news-ticker 60s linear infinite;
+  will-change: transform;
+}
+
+.ticker-viewport:hover .animate-ticker,
+.ticker-viewport:focus-within .animate-ticker {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ticker {
+    animation: none;
+  }
+  .animate-pulse-subtle {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
 }
 
 @keyframes pulse-subtle {

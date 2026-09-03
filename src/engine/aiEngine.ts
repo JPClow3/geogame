@@ -1,7 +1,6 @@
 import { 
   calculateMilitaryPowerScore, 
   orderMilitaryProcurement, 
-  procureMilitaryUnit,
   calculateNuclearDeterrence, 
   isLandlocked 
 } from './militaryEngine';

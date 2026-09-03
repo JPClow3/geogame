@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useGame } from '../../context/GameContext';
 import { 
   TrendingUp, 
@@ -14,10 +14,20 @@ import {
   Gem, 
   Zap, 
   BarChart2,
-  Globe2,
-  Crown
+  Crown,
+  ArrowRight,
+  Coins,
+  Landmark,
+  ShieldAlert,
+  ScrollText,
+  Trophy,
+  CheckCircle2,
+  Circle
 } from 'lucide-react';
 import { formatCurrency, formatPopulation } from '../../utils/formatters';
+import { calculateMonthlyNetBalance } from '../../engine/economyEngine';
+import { evaluateVictory } from '../../engine/victoryEngine';
+import { soundManager } from '../../utils/audio';
 import { 
   ResponsiveContainer, 
   LineChart, 
@@ -31,14 +41,122 @@ import {
 } from 'recharts';
 import { Flag } from '../common/Flag';
 import { StatCard } from '../ui/StatCard';
-import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
+import { Card, CardHeader, CardTitle } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 
 export const OverviewDashboard: React.FC = () => {
-  const { state } = useGame();
+  const { state, setActiveTab } = useGame();
   const player = state.countries[state.playerCountryId];
 
+  const victoryEval = useMemo(() => evaluateVictory(state), [state]);
+  const monthlyNet = useMemo(() => player ? calculateMonthlyNetBalance(player) : 0, [player]);
+
   if (!player) return null;
+
+  const deficientResources = Object.entries(player.strategicResources)
+    .filter(([, val]) => (val as number) < 0)
+    .map(([key]) => key);
+
+  const briefings = [
+    monthlyNet < -0.5
+      ? {
+          title: 'Ministério da Fazenda',
+          message: `Déficit fiscal estimado de -$${Math.abs(monthlyNet).toFixed(1)}B/mês. Risco de erosão das reservas do Tesouro.`,
+          action: 'Ajustar Orçamento',
+          tab: 'economy' as const,
+          icon: Landmark,
+          severity: 'warning' as const,
+        }
+      : player.debtToGdp >= 90
+      ? {
+          title: 'Ministério da Fazenda',
+          message: `Dívida pública em zona de alerta (${player.debtToGdp}% do PIB, rating ${player.creditRating}).`,
+          action: 'Revisar Dívida',
+          tab: 'economy' as const,
+          icon: Landmark,
+          severity: 'warning' as const,
+        }
+      : {
+          title: 'Ministério da Fazenda',
+          message: `Contas públicas em equilíbrio com superávit projetado de +$${monthlyNet.toFixed(1)}B/mês. Rating soberano ${player.creditRating}.`,
+          action: 'Ver Economia',
+          tab: 'economy' as const,
+          icon: Landmark,
+          severity: 'good' as const,
+        },
+
+    (player.atWarWith && player.atWarWith.length > 0)
+      ? {
+          title: 'Ministério da Defesa',
+          message: `Estado de Guerra ativo contra ${player.atWarWith.join(', ')}. Forças armadas engajadas no front.`,
+          action: 'Sala de Guerra',
+          tab: 'military' as const,
+          icon: ShieldAlert,
+          severity: 'critical' as const,
+        }
+      : player.defcon <= 2
+      ? {
+          title: 'Ministério da Defesa',
+          message: `Alerta militar de prontidão rápida (DEFCON ${player.defcon}). Esquadrões e tropas mobilizados.`,
+          action: 'Comando da Defesa',
+          tab: 'military' as const,
+          icon: ShieldAlert,
+          severity: 'warning' as const,
+        }
+      : {
+          title: 'Ministério da Defesa',
+          message: `Prontidão nacional em DEFCON ${player.defcon}. Operações em normalidade com ${player.armedForces?.armyDivisions} divisões ativas.`,
+          action: 'Ver Defesa',
+          tab: 'military' as const,
+          icon: Shield,
+          severity: 'good' as const,
+        },
+
+    deficientResources.length > 0
+      ? {
+          title: 'Comércio Exterior',
+          message: `Déficit em recursos estratégicos (${deficientResources.length} insumo${deficientResources.length > 1 ? 's' : ''} em falta). Abasteça na Bolsa Spot.`,
+          action: 'Suprir Recursos',
+          tab: 'trade' as const,
+          icon: Coins,
+          severity: 'warning' as const,
+        }
+      : {
+          title: 'Comércio Exterior',
+          message: `Suprimento de insumos garantido. Balança comercial em ${(player.tradeBalanceMonthly ?? 0) >= 0 ? `+$${(player.tradeBalanceMonthly ?? 0).toFixed(1)}B` : `-$${Math.abs(player.tradeBalanceMonthly ?? 0).toFixed(1)}B`}/mês.`,
+          action: 'Ver Mercados',
+          tab: 'trade' as const,
+          icon: Coins,
+          severity: 'good' as const,
+        },
+
+    typeof player.electionInMonths === 'number' && player.electionInMonths <= 12
+      ? {
+          title: 'Casa Civil & Eleições',
+          message: `Eleições gerais em ${player.electionInMonths} meses. Aprovação em ${player.approvalRating}%. ${player.approvalRating < 45 ? 'Alto risco de derrota!' : 'Favoritismo na reeleição.'}`,
+          action: 'Promulgar Leis',
+          tab: 'politics' as const,
+          icon: ScrollText,
+          severity: player.approvalRating < 45 ? ('critical' as const) : ('good' as const),
+        }
+      : player.stability <= 35
+      ? {
+          title: 'Segurança Institucional',
+          message: `Estabilidade crítica (${player.stability}%). Alto risco de golpe ou greve geral. Promulgue reformas sociais.`,
+          action: 'Restaurar Ordem',
+          tab: 'politics' as const,
+          icon: ScrollText,
+          severity: 'critical' as const,
+        }
+      : {
+          title: 'Casa Civil & Facções',
+          message: `Estabilidade nacional firme (${player.stability}%). Coalizão política com ${player.approvalRating}% de aprovação popular.`,
+          action: 'Ver Decretos',
+          tab: 'politics' as const,
+          icon: ScrollText,
+          severity: 'good' as const,
+        },
+  ];
 
   const resources = [
     { label: 'Petróleo & Combustíveis', val: player.strategicResources.oil, icon: Fuel, color: 'text-amber-400', barColor: 'bg-amber-500' },
@@ -51,7 +169,7 @@ export const OverviewDashboard: React.FC = () => {
   const factionsList = Object.entries(player.factions);
 
   return (
-    <div className="p-4 sm:p-5 space-y-5 overflow-y-auto max-h-[calc(100vh-80px)] custom-scrollbar">
+    <div className="h-full overflow-y-auto p-4 sm:p-5 space-y-5 custom-scrollbar">
       {/* 1. Visão Geral Executiva do Chefe de Estado */}
       <Card variant="glass" className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
@@ -90,6 +208,89 @@ export const OverviewDashboard: React.FC = () => {
           </div>
         </div>
       </Card>
+
+      {/* 2. Despacho do Gabinete & Ações Estratégicas Rápidas */}
+      <div className="bg-[#121824] border border-[#232f42] rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#232f42] pb-3">
+          <div className="flex items-center gap-2">
+            <Crown className="w-4 h-4 text-amber-400" />
+            <span className="text-xs font-bold uppercase tracking-wider text-white">Despacho Executivo dos Ministérios</span>
+          </div>
+          <span className="text-[10px] font-mono text-slate-400">Diretrizes Estratégicas Ativas</span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          {briefings.map((b, idx) => {
+            const Icon = b.icon;
+            const borderCol = b.severity === 'critical' ? 'border-rose-500/50 bg-rose-950/20' : b.severity === 'warning' ? 'border-amber-500/40 bg-amber-950/20' : 'border-[#232f42] bg-[#0d131f]';
+            const iconCol = b.severity === 'critical' ? 'text-rose-400' : b.severity === 'warning' ? 'text-amber-400' : 'text-emerald-400';
+            const badgeCol = b.severity === 'critical' ? 'bg-rose-950 text-rose-300 border-rose-500/40' : b.severity === 'warning' ? 'bg-amber-950 text-amber-300 border-amber-500/40' : 'bg-emerald-950 text-emerald-300 border-emerald-500/40';
+
+            return (
+              <div key={idx} className={`p-3.5 rounded-xl border flex flex-col justify-between transition ${borderCol}`}>
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Icon className={`w-4 h-4 shrink-0 ${iconCol}`} />
+                      <span className="text-xs font-bold text-white truncate">{b.title}</span>
+                    </div>
+                    <span className={`text-[9px] px-1.5 py-0.2 rounded border font-mono font-semibold ${badgeCol}`}>
+                      {b.severity === 'critical' ? 'URGENTE' : b.severity === 'warning' ? 'ATENÇÃO' : 'ESTÁVEL'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">{b.message}</p>
+                </div>
+
+                <button
+                  onClick={() => {
+                    soundManager.playClick();
+                    setActiveTab(b.tab);
+                  }}
+                  className="mt-3 pt-2 border-t border-[#232f42] text-[11px] text-blue-400 hover:text-blue-300 font-semibold flex items-center justify-between transition cursor-pointer"
+                >
+                  <span>{b.action}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Barra de Acesso Rápido a Comandos Críticos */}
+        <div className="pt-2 border-t border-[#232f42] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-[11px] text-slate-400 font-semibold">Acesso Rápido aos Ministérios:</span>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => { soundManager.playClick(); setActiveTab('economy'); }}
+              className="px-3 py-1.5 rounded-xl bg-[#0d131f] hover:bg-[#182233] border border-[#232f42] text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+            >
+              <Landmark className="w-3.5 h-3.5 text-blue-400" />
+              <span>Orçamento Fiscal [3]</span>
+            </button>
+            <button
+              onClick={() => { soundManager.playClick(); setActiveTab('trade'); }}
+              className="px-3 py-1.5 rounded-xl bg-[#0d131f] hover:bg-[#182233] border border-[#232f42] text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+            >
+              <Coins className="w-3.5 h-3.5 text-amber-400" />
+              <span>Bolsa de Commodities [4]</span>
+            </button>
+            <button
+              onClick={() => { soundManager.playClick(); setActiveTab('military'); }}
+              className="px-3 py-1.5 rounded-xl bg-[#0d131f] hover:bg-[#182233] border border-[#232f42] text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+            >
+              <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
+              <span>Sala de Guerra [6]</span>
+            </button>
+            <button
+              onClick={() => { soundManager.playClick(); setActiveTab('politics'); }}
+              className="px-3 py-1.5 rounded-xl bg-[#0d131f] hover:bg-[#182233] border border-[#232f42] text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+            >
+              <ScrollText className="w-3.5 h-3.5 text-purple-400" />
+              <span>Decretos & Leis [7]</span>
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* 2. Grid de Métricas Chave do Governo */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -190,7 +391,61 @@ export const OverviewDashboard: React.FC = () => {
         </div>
       </Card>
 
-      {/* 4. Gráficos de Evolução Histórica (Recharts) */}
+      {/* 4. Metas de Vitória e Condições Estratégicas do Cenário */}
+      <Card variant="glass" className="p-4 sm:p-5 border-amber-500/30 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#232f42] pb-3">
+          <div className="flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-amber-400" />
+            <div>
+              <h3 className="text-xs font-bold text-white uppercase tracking-wider font-sans">
+                Condições de Vitória & Objetivos Soberanos ({victoryEval.progress.scenarioName})
+              </h3>
+              <span className="text-[11px] text-slate-400">
+                Progresso geral: <strong className="text-amber-300 font-mono">{victoryEval.progress.general.completed}/{victoryEval.progress.general.total} requisitos cumpridos</strong>
+              </span>
+            </div>
+          </div>
+          <Badge variant={victoryEval.victory ? 'success' : 'warning'} className="font-mono text-[10px]">
+            {victoryEval.victory ? 'VITÓRIA ALCANÇADA' : `TURNO ${state.turnCount} • MIN: 48 MESES`}
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {victoryEval.progress.general.metrics.map(m => (
+            <div key={m.id} className="bg-[#0d131f] p-3 rounded-xl border border-[#232f42] flex items-center justify-between">
+              <div className="min-w-0 pr-2">
+                <span className="text-xs font-medium text-slate-200 block truncate">{m.label}</span>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  Meta: {String(m.target)}{m.unit ? ` ${m.unit}` : ''} • Atual: {String(m.value)}{m.unit ? ` ${m.unit}` : ''}
+                </span>
+              </div>
+              {m.met ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              ) : (
+                <Circle className="w-4 h-4 text-slate-600 shrink-0" />
+              )}
+            </div>
+          ))}
+
+          {victoryEval.progress.special?.metrics.map(m => (
+            <div key={m.id} className="bg-[#0d131f] p-3 rounded-xl border border-amber-500/30 flex items-center justify-between">
+              <div className="min-w-0 pr-2">
+                <span className="text-xs font-medium text-amber-300 block truncate">{m.label}</span>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  Meta: {String(m.target)}{m.unit ? ` ${m.unit}` : ''} • Atual: {String(m.value)}{m.unit ? ` ${m.unit}` : ''}
+                </span>
+              </div>
+              {m.met ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              ) : (
+                <Circle className="w-4 h-4 text-slate-600 shrink-0" />
+              )}
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* 5. Gráficos de Evolução Histórica (Recharts) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Gráfico 1: PIB vs Dívida Pública */}
         <Card variant="glass" className="p-4">

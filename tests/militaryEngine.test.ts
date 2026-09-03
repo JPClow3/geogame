@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { INITIAL_MAJOR_COUNTRIES } from '../src/data/countries';
+import { INITIAL_MAJOR_COUNTRIES, generateFallbackCountry } from '../src/data/countries';
 import { 
   calculateTheaterPowerScores, 
   calculateMilitaryPowerScore,
@@ -63,6 +63,12 @@ test('landlocked countries have 0 naval power score', () => {
   assert.equal(isLandlocked('BOL'), true);
   const theater = calculateTheaterPowerScores(landlockedCountry);
   assert.equal(theater.navalPower, 0, 'Landlocked country must have 0 naval theater power');
+
+  // Verify generateFallbackCountry initializes 0 naval fleets for landlocked states
+  const boliviaFallback = generateFallbackCountry('BOL', 'Bolívia', 'América do Sul');
+  const swissFallback = generateFallbackCountry('CHE', 'Suíça', 'Europa');
+  assert.equal(boliviaFallback.armedForces.navalFleets, 0, 'Landlocked fallback country must have 0 fleets');
+  assert.equal(swissFallback.armedForces.navalFleets, 0, 'Landlocked fallback country must have 0 fleets');
 });
 
 test('air and naval dominance provide combat support bonuses', () => {

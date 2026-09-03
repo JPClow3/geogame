@@ -19,7 +19,6 @@ import {
   triggerCollectiveDefense
 } from '../engine/diplomacyEngine';
 import { 
-  procureMilitaryUnit, 
   orderMilitaryProcurement, 
   cancelMilitaryProcurement, 
   calculateMilitaryPowerScore, 
@@ -128,12 +127,14 @@ interface GameContextType {
   pauseOnCrisis: boolean;
   setPauseOnCrisis: (val: boolean) => void;
   isFastForwarding: boolean;
-  fastForwardTurns: (months: number, onProgress?: (current: number, total: number) => void, untilEvent?: boolean) => Promise<{ turnsAdvanced: number; stoppedEarly: boolean; reason?: string }>;
+  fastForwardTurns: (months: number, onProgress?: (current: number, total: number) => void, untilEvent?: boolean) => Promise<{ turnsAdvanced: number; stoppedEarly: boolean; reason?: string; finalPlayer?: Country }>;
   stopFastForward: () => void;
   isAlertDrawerOpen: boolean;
   setIsAlertDrawerOpen: (open: boolean) => void;
   isFastForwardModalOpen: boolean;
   setIsFastForwardModalOpen: (open: boolean) => void;
+  isGuideModalOpen: boolean;
+  setIsGuideModalOpen: (open: boolean) => void;
   masterVolume: number;
   setMasterVolume: (val: number) => void;
   sfxVolume: number;
@@ -326,6 +327,7 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const [isAlertDrawerOpen, setIsAlertDrawerOpen] = useState<boolean>(false);
   const [isFastForwardModalOpen, setIsFastForwardModalOpen] = useState<boolean>(false);
+  const [isGuideModalOpen, setIsGuideModalOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('map');
 
   const [dismissedAlertIds, setDismissedAlertIds] = useState<string[]>([]);
@@ -1426,7 +1428,7 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     months: number, 
     onProgress?: (current: number, total: number) => void, 
     untilEvent: boolean = false
-  ): Promise<{ turnsAdvanced: number; stoppedEarly: boolean; reason?: string }> => {
+  ): Promise<{ turnsAdvanced: number; stoppedEarly: boolean; reason?: string; finalPlayer?: Country }> => {
     setIsFastForwarding(true);
     fastForwardCancelRef.current = false;
 
@@ -1489,6 +1491,7 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       turnsAdvanced: count,
       stoppedEarly: Boolean(stopReason),
       reason: stopReason,
+      finalPlayer: currentState.countries[currentState.playerCountryId],
     };
   };
 
@@ -1576,6 +1579,8 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setIsAlertDrawerOpen,
         isFastForwardModalOpen,
         setIsFastForwardModalOpen,
+        isGuideModalOpen,
+        setIsGuideModalOpen,
         masterVolume,
         setMasterVolume,
         sfxVolume,

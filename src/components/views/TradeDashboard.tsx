@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useGame } from '../../context/GameContext';
 import { 
   Coins, 
@@ -22,12 +22,14 @@ import {
   Ban, 
   ArrowUpRight,
   ArrowDownLeft,
-  Factory
+  Factory,
+  AlertCircle,
+  CheckCircle2
 } from 'lucide-react';
 import { CommodityId, TradeCurrency } from '../../types/trade';
 import { COMMODITIES_CATALOG } from '../../data/commodities';
 import { soundManager } from '../../utils/audio';
-import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
+import { Card, CardHeader, CardTitle } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Tabs } from '../ui/Tabs';
@@ -82,16 +84,50 @@ export const TradeDashboard: React.FC = () => {
   const [embargoCountryId, setEmbargoCountryId] = useState<string>('RUS');
   const [embargoCommodity, setEmbargoCommodity] = useState<CommodityId>('techChips');
 
+  const commodityList = useMemo(() => Object.keys(COMMODITIES_CATALOG) as CommodityId[], []);
+  const resourceProfiles = player?.resourceProfiles;
+  const commodityMarkets = state.tradeState?.commodityMarkets;
+
+  const deficitCommodities = useMemo(() => {
+    if (!resourceProfiles) return [];
+    return commodityList.filter(cId => {
+      const prof = resourceProfiles[cId];
+      if (!prof) return false;
+      return (prof.exportSurplus || 0) < 0 || (prof.stockpile || 0) <= 0;
+    });
+  }, [commodityList, resourceProfiles]);
+
+  const totalAutoSupplyCost = useMemo(() => {
+    if (!resourceProfiles || !commodityMarkets) return 0;
+    return deficitCommodities.reduce((total, cId) => {
+      const prof = resourceProfiles[cId];
+      const market = commodityMarkets[cId];
+      if (!prof || !market) return total;
+      const deficitAmount = Math.min(100, Math.max(10, Math.abs(prof.exportSurplus || 15)));
+      return total + (deficitAmount * market.currentPrice);
+    }, 0);
+  }, [deficitCommodities, resourceProfiles, commodityMarkets]);
+
   if (!player || !state.tradeState) return null;
 
   const { tradeState } = state;
-  const commodityList = Object.keys(COMMODITIES_CATALOG) as CommodityId[];
   const activeMarket = tradeState.commodityMarkets[selectedCommodity];
   const activeProfile = player.resourceProfiles?.[selectedCommodity];
   const otherCountries = Object.values(state.countries).filter(c => c.id !== player.id);
 
   const netBalance = player.tradeBalanceMonthly || 0;
   const freightIndex = tradeState.globalFreightCostIndex || 100;
+
+  const handleAutoSupplyAllDeficits = () => {
+    soundManager.playClick();
+    if (deficitCommodities.length === 0) return;
+    for (const cId of deficitCommodities) {
+      const prof = player.resourceProfiles?.[cId];
+      if (!prof) continue;
+      const deficitAmount = Math.min(100, Math.max(10, Math.abs(prof.exportSurplus || 15)));
+      buySpotResource(cId, deficitAmount);
+    }
+  };
 
   const handleSpotTrade = () => {
     soundManager.playClick();
@@ -118,7 +154,7 @@ export const TradeDashboard: React.FC = () => {
   ];
 
   return (
-    <div className="p-4 sm:p-5 space-y-5 overflow-y-auto max-h-[calc(100vh-80px)] custom-scrollbar">
+    <div className="p-4 sm:p-5 space-y-5 h-full overflow-y-auto custom-scrollbar">
       {/* 1. Header do Painel de Comércio Global & Balança Comercial */}
       <Card variant="glass" className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -194,7 +230,45 @@ export const TradeDashboard: React.FC = () => {
 
       {/* ABA 1: BOLSA DE COMMODITIES & MERCADO SPOT */}
       {activeTab === 'market' && (
-        <div className="space-y-6">
+        <div className="space-y-4">
+          {/* Banner de Auto-Suprimento de Déficits */}
+          <div className="p-4 rounded-2xl bg-[#121824] border border-[#232f42] flex flex-wrap items-center justify-between gap-4 shadow-lg">
+            <div className="flex items-center gap-3">
+              <div className={`p-2.5 rounded-xl border ${deficitCommodities.length > 0 ? 'bg-amber-950/60 border-amber-500/40 text-amber-300' : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'}`}>
+                {deficitCommodities.length > 0 ? <AlertCircle className="w-5 h-5 text-amber-400" /> : <CheckCircle2 className="w-5 h-5 text-emerald-400" />}
+              </div>
+              <div>
+                <div className="text-xs font-bold text-white uppercase tracking-wide flex items-center gap-2">
+                  <span>Diagnóstico da Cadeia de Suprimentos</span>
+                  <span className={`text-[10px] px-2 py-0.2 rounded font-mono font-bold border ${deficitCommodities.length > 0 ? 'bg-rose-950 text-rose-300 border-rose-500/40' : 'bg-emerald-950 text-emerald-300 border-emerald-500/40'}`}>
+                    {deficitCommodities.length > 0 ? `${deficitCommodities.length} EM FALTA` : 'ESTOQUES 100% REGULARES'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {deficitCommodities.length > 0
+                    ? `Déficits detectados em: ${deficitCommodities.map(c => COMMODITIES_CATALOG[c]?.name || c).join(', ')}.`
+                    : 'Todas as 11 commodities estratégicas possuem suprimento doméstico ou estoques seguros.'}
+                </p>
+              </div>
+            </div>
+
+            {deficitCommodities.length > 0 ? (
+              <button
+                onClick={handleAutoSupplyAllDeficits}
+                className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wide flex items-center gap-2 transition active:scale-95 shadow-md shadow-amber-950/40 cursor-pointer"
+                title="Compra automaticamente no mercado spot a quantidade necessária para cobrir o déficit mensal de todas as commodities em falta"
+              >
+                <Zap className="w-4 h-4 fill-current text-slate-950" />
+                <span>Suprir Todos os Déficits (~${(totalAutoSupplyCost / 1000).toFixed(1)}k)</span>
+              </button>
+            ) : (
+              <div className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1.5 bg-emerald-950/40 px-3 py-1.5 rounded-xl border border-emerald-500/30">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>Nenhum déficit crítico no momento</span>
+              </div>
+            )}
+          </div>
+
           {/* Grid de Cards de Commodities */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {commodityList.map(cId => {

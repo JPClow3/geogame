@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useGame } from '../../context/GameContext';
 import { 
   Globe2, 
   Shield, 
   DollarSign, 
   Users, 
-  Radiation, 
   Play, 
   Search, 
   Swords, 
@@ -16,8 +15,7 @@ import {
   TrendingDown,
   Compass,
   Target,
-  Sparkles,
-  Zap
+  Award
 } from 'lucide-react';
 import { formatCurrency, formatPopulation } from '../../utils/formatters';
 import { Flag } from '../common/Flag';
@@ -32,6 +30,13 @@ const SCENARIO_ICONS: Record<string, React.ComponentType<{ className?: string }>
   Wheat,
   TrendingDown,
 };
+
+const QUICK_START_COUNTRIES = [
+  { id: 'BRA', name: 'Brasil', role: 'Potência Regional', tag: 'Agrícola & Mercosul', color: 'border-emerald-500/40 text-emerald-300 bg-emerald-950/40' },
+  { id: 'USA', name: 'Estados Unidos', role: 'Superpotência Global', tag: 'Dólar & OTAN', color: 'border-blue-500/40 text-blue-300 bg-blue-950/40' },
+  { id: 'CHN', name: 'China', role: 'Gigante Tecnológico', tag: 'Manufatura & BRICS+', color: 'border-amber-500/40 text-amber-300 bg-amber-950/40' },
+  { id: 'DEU', name: 'Alemanha', role: 'Motor Industrial', tag: 'Líder da UE', color: 'border-cyan-500/40 text-cyan-300 bg-cyan-950/40' },
+];
 
 export const CountrySelectView: React.FC = () => {
   const { state, startGame } = useGame();
@@ -51,6 +56,32 @@ export const CountrySelectView: React.FC = () => {
   });
 
   const selectedCountry = state.countries[selectedId] || countriesList[0];
+
+  const countryTraits = useMemo(() => {
+    if (!selectedCountry) return [];
+    const traits: { label: string; color: string }[] = [];
+    if (selectedCountry.armedForces?.nuclearWarheads > 0) {
+      traits.push({ label: `Dissuasão Nuclear (${selectedCountry.armedForces.nuclearWarheads} ogivas)`, color: 'text-amber-300 bg-amber-950/80 border-amber-500/40' });
+    }
+    if (selectedCountry.gdp >= 10000) {
+      traits.push({ label: 'Superpotência Econômica', color: 'text-emerald-300 bg-emerald-950/80 border-emerald-500/40' });
+    } else if (selectedCountry.gdp >= 2000) {
+      traits.push({ label: 'Grande Potência Econômica', color: 'text-emerald-300 bg-emerald-950/80 border-emerald-500/40' });
+    }
+    if (selectedCountry.unVetoPower) {
+      traits.push({ label: 'Poder de Veto no CSNU', color: 'text-blue-300 bg-blue-950/80 border-blue-500/40' });
+    }
+    if (selectedCountry.alliances?.includes('NATO')) {
+      traits.push({ label: 'Membro da OTAN', color: 'text-cyan-300 bg-cyan-950/80 border-cyan-500/40' });
+    }
+    if (selectedCountry.alliances?.includes('BRICS')) {
+      traits.push({ label: 'Membro Fundador BRICS+', color: 'text-amber-300 bg-amber-950/80 border-amber-500/40' });
+    }
+    if (selectedCountry.alliances?.includes('EU')) {
+      traits.push({ label: 'União Europeia', color: 'text-indigo-300 bg-indigo-950/80 border-indigo-500/40' });
+    }
+    return traits;
+  }, [selectedCountry]);
 
   const continents = [
     { id: 'ALL', label: 'Todos' },
@@ -81,7 +112,7 @@ export const CountrySelectView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#090d14] text-slate-100 flex flex-col justify-between p-3 sm:p-5 md:p-6 bg-grid-pattern selection:bg-blue-600 selection:text-white">
+    <div className="min-h-screen bg-[#090d14] text-slate-100 flex flex-col justify-between p-3 sm:p-5 md:p-6 pb-24 lg:pb-6 bg-grid-pattern selection:bg-blue-600 selection:text-white">
       {/* Header do Menu Principal */}
       <div className="max-w-7xl mx-auto w-full text-center space-y-2 mb-4">
         <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#121824] border border-[#232f42] text-slate-300 text-xs font-mono tracking-wider uppercase shadow-md">
@@ -96,38 +127,82 @@ export const CountrySelectView: React.FC = () => {
         </p>
       </div>
 
+      {/* 0. BARRA DE INÍCIO RÁPIDO (ARCHETYPES RECOMENDADOS) */}
+      <div className="max-w-7xl mx-auto w-full mb-4 bg-[#121824] p-3 sm:p-4 rounded-2xl border border-[#232f42] shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 shrink-0">
+          <Award className="w-4 h-4 text-amber-400" />
+          <span className="text-xs font-bold uppercase tracking-wider text-white">Partida Rápida:</span>
+          <span className="text-[11px] text-slate-400 hidden lg:inline">Escolha uma potência de destaque:</span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+          {QUICK_START_COUNTRIES.map(q => {
+            const isSelected = selectedId === q.id;
+            return (
+              <button
+                key={q.id}
+                onClick={() => handleSelectCountry(q.id)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-left transition-all active:scale-95 cursor-pointer ${
+                  isSelected
+                    ? 'bg-blue-600 text-white border-blue-400 shadow-md shadow-blue-950/60 ring-1 ring-blue-400'
+                    : 'bg-[#0d131f] hover:bg-[#182233] border-[#232f42] text-slate-300'
+                }`}
+              >
+                <Flag countryId={q.id} countryName={q.name} size="sm" className="shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold truncate leading-none">{q.name}</div>
+                  <div className="text-[9px] opacity-75 truncate mt-0.5">{q.tag}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* 1. SELETOR DE CENÁRIO E DIFICULDADE */}
       <div className="max-w-7xl mx-auto w-full mb-5 bg-[#121824] p-4 sm:p-5 rounded-2xl border border-[#232f42] shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5 border-b border-[#232f42] pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3 border-b border-[#232f42] pb-3">
           <div className="flex items-center gap-2">
             <Compass className="w-4 h-4 text-cyan-400" />
             <span className="text-xs font-bold uppercase tracking-wider text-white">Escolha o Cenário Geopolítico</span>
           </div>
 
           {/* Seletor de Dificuldade */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] text-slate-400 font-semibold mr-1">Dificuldade:</span>
-            {(['Normal', 'Realista', 'Crise Global'] as const).map(diff => (
-              <button
-                key={diff}
-                onClick={() => {
-                  soundManager.playClick();
-                  setSelectedDifficulty(diff);
-                }}
-                className={`px-3 py-1 rounded-xl text-xs font-mono font-bold transition border cursor-pointer ${
-                  selectedDifficulty === diff
-                    ? diff === 'Crise Global'
-                      ? 'bg-rose-950 text-rose-300 border-rose-500 shadow-sm shadow-rose-950/60'
-                      : diff === 'Realista'
-                      ? 'bg-amber-950 text-amber-300 border-amber-500 shadow-sm shadow-amber-950/60'
-                      : 'bg-blue-600 text-white border-blue-400 shadow-sm shadow-blue-950/60'
-                    : 'bg-[#0d131f] text-slate-400 border-[#232f42] hover:bg-[#182233]'
-                }`}
-              >
-                {diff}
-              </button>
-            ))}
+          <div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] text-slate-400 font-semibold mr-1">Dificuldade:</span>
+              {(['Normal', 'Realista', 'Crise Global'] as const).map(diff => (
+                <button
+                  key={diff}
+                  onClick={() => {
+                    soundManager.playClick();
+                    setSelectedDifficulty(diff);
+                  }}
+                  className={`px-3 py-1 rounded-xl text-xs font-mono font-bold transition border cursor-pointer ${
+                    selectedDifficulty === diff
+                      ? diff === 'Crise Global'
+                        ? 'bg-rose-950 text-rose-300 border-rose-500 shadow-sm shadow-rose-950/60'
+                        : diff === 'Realista'
+                        ? 'bg-amber-950 text-amber-300 border-amber-500 shadow-sm shadow-amber-950/60'
+                        : 'bg-blue-600 text-white border-blue-400 shadow-sm shadow-blue-950/60'
+                      : 'bg-[#0d131f] text-slate-400 border-[#232f42] hover:bg-[#182233]'
+                  }`}
+                >
+                  {diff}
+                </button>
+              ))}
+            </div>
           </div>
+        </div>
+
+        {/* Explicação da Dificuldade */}
+        <div className="text-[11px] text-slate-400 mb-3.5 flex items-center gap-1.5">
+          <span className="font-semibold text-slate-300">Modo {selectedDifficulty}:</span>
+          <span>
+            {selectedDifficulty === 'Normal' && 'Simulação balanceada, crescimento econômico estável e agressividade moderada da IA.'}
+            {selectedDifficulty === 'Realista' && 'Alta volatilidade fiscal, tensões severas nas rotas marítimas e IA assertiva em guerras.'}
+            {selectedDifficulty === 'Crise Global' && 'DEFCON inicial elevado, escassez simultânea de commodities e eventos de emergência frequentes.'}
+          </span>
         </div>
 
         {/* Cards dos Cenários */}
@@ -190,38 +265,59 @@ export const CountrySelectView: React.FC = () => {
           {/* Barra de Busca e Filtros */}
           <div className="space-y-2.5 mb-3.5">
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
               <input
-                type="text"
+                type="search"
+                role="searchbox"
+                aria-label="Buscar país por nome ou código"
                 placeholder="Buscar país por nome ou código (ex: Brasil, USA, China, Japão)..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="w-full bg-[#0d131f] border border-[#232f42] rounded-xl pl-10 pr-4 py-2 text-xs text-slate-200 placeholder-slate-400 focus:outline-none focus:border-blue-500 transition"
+                className="w-full bg-[#0d131f] border border-[#232f42] rounded-xl pl-10 pr-4 py-2.5 min-h-[44px] text-xs text-slate-200 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition"
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {continents.map(c => (
-                <button
-                  key={c.id}
-                  onClick={() => {
-                    soundManager.playClick();
-                    setFilterContinent(c.id);
-                  }}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    filterContinent === c.id
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-400 bg-[#0d131f] hover:bg-[#182233] border border-[#232f42]'
-                  }`}
-                >
-                  {c.label}
-                </button>
-              ))}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por continente">
+                {continents.map(c => (
+                  <button
+                    key={c.id}
+                    onClick={() => {
+                      soundManager.playClick();
+                      setFilterContinent(c.id);
+                    }}
+                    aria-pressed={filterContinent === c.id}
+                    className={`px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-400 ${
+                      filterContinent === c.id
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-400 bg-[#0d131f] hover:bg-[#182233] border border-[#232f42]'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[11px] font-mono text-slate-400 tabular-nums" role="status" aria-live="polite">
+                {filtered.length} {filtered.length === 1 ? 'nação' : 'nações'}
+              </span>
             </div>
           </div>
 
           {/* Lista Rolável de Países */}
-          <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar max-h-[380px] lg:max-h-none">
+          {filtered.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center gap-2 py-12 text-center" role="status">
+              <Globe2 className="w-8 h-8 text-slate-600" aria-hidden="true" />
+              <p className="text-sm font-bold text-slate-300">Nenhuma nação encontrada</p>
+              <p className="text-xs text-slate-400 max-w-xs">Ajuste a busca ou o filtro de continente para ver mais países jogáveis.</p>
+              <button
+                onClick={() => { soundManager.playClick(); setSearch(''); setFilterContinent('ALL'); }}
+                className="mt-2 px-4 py-2 min-h-[44px] rounded-xl bg-[#182233] hover:bg-[#223047] border border-[#232f42] text-xs font-bold text-slate-200 transition active:scale-95"
+              >
+                Limpar filtros
+              </button>
+            </div>
+          ) : (
+          <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar max-h-[380px] lg:max-h-none" role="listbox" aria-label="Países jogáveis" aria-activedescendant={`country-option-${selectedId}`}>
             {filtered.map(c => {
               const isSelected = selectedId === c.id;
               const isRecommended = currentScenario.recommendedCountries.includes(c.id);
@@ -229,8 +325,11 @@ export const CountrySelectView: React.FC = () => {
               return (
                 <button
                   key={c.id}
+                  id={`country-option-${c.id}`}
+                  role="option"
+                  aria-selected={isSelected}
                   onClick={() => handleSelectCountry(c.id)}
-                  className={`w-full text-left p-2.5 rounded-xl border flex items-center justify-between transition-all duration-150 cursor-pointer ${
+                  className={`w-full text-left p-2.5 rounded-xl border flex items-center justify-between transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-400 ${
                     isSelected
                       ? 'bg-[#182233] border-blue-500 text-white shadow-md ring-1 ring-blue-500/50'
                       : 'bg-[#0d131f] border-[#232f42] text-slate-300 hover:border-slate-500 hover:bg-[#141b29]'
@@ -269,6 +368,7 @@ export const CountrySelectView: React.FC = () => {
               );
             })}
           </div>
+          )}
         </div>
 
         {/* Painel Direito: Dossiê e Lançamento do País Selecionado (5 Colunas) */}
@@ -281,15 +381,15 @@ export const CountrySelectView: React.FC = () => {
                 <div className="min-w-0">
                   <h2 className="text-lg font-bold text-white font-sans truncate">{selectedCountry.name}</h2>
                   <p className="text-xs text-slate-400 truncate">{selectedCountry.formalName}</p>
-                  <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                  <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                     <span className="text-[10px] px-2 py-0.5 rounded-md bg-[#0d131f] text-slate-200 border border-[#232f42] font-mono font-semibold">
                       {selectedCountry.regimeType}
                     </span>
-                    {selectedCountry.armedForces?.nuclearWarheads > 0 && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-950/80 text-amber-300 border border-amber-500/40 font-semibold flex items-center gap-1">
-                        <Radiation className="w-3 h-3 text-amber-400" /> Potência Nuclear
+                    {countryTraits.map(t => (
+                      <span key={t.label} className={`text-[10px] px-2 py-0.5 rounded-md border font-semibold ${t.color}`}>
+                        {t.label}
                       </span>
-                    )}
+                    ))}
                   </div>
                 </div>
               </div>
@@ -359,7 +459,8 @@ export const CountrySelectView: React.FC = () => {
             {/* Botão de Início de Partida */}
             <button
               onClick={handleStartGame}
-              className="w-full mt-4 py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-blue-950/60 border border-blue-400/40 flex items-center justify-center gap-2.5 transition-all duration-150 active:scale-95 cursor-pointer"
+              aria-label={`Iniciar partida como ${selectedCountry.name} no modo ${selectedDifficulty}`}
+              className="w-full mt-4 py-3.5 px-6 min-h-[52px] rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-blue-950/60 border border-blue-400/40 hidden lg:flex items-center justify-center gap-2.5 transition-all duration-150 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
             >
               <Play className="w-4 h-4 fill-current shrink-0" />
               <span className="truncate">ASSUMIR LIDERANÇA DE {selectedCountry.name.toUpperCase()} ({selectedDifficulty.toUpperCase()})</span>
@@ -372,6 +473,20 @@ export const CountrySelectView: React.FC = () => {
       <div className="text-center text-xs text-slate-400 font-mono mt-4">
         Pax Nulla • Motor Geopolítico, Macroeconômico e Militar Soberano
       </div>
+
+      {/* Barra fixa de início no mobile — elimina a necessidade de rolar até o dossiê */}
+      {selectedCountry && (
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0d131f]/95 backdrop-blur-md border-t border-[#232f42] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <button
+            onClick={handleStartGame}
+            aria-label={`Iniciar partida como ${selectedCountry.name} no modo ${selectedDifficulty}`}
+            className="w-full py-3.5 px-4 min-h-[52px] rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold text-xs uppercase tracking-wider shadow-lg border border-blue-400/40 flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+          >
+            <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
+            <span className="truncate">ASSUMIR {selectedCountry.name.toUpperCase()} • {selectedDifficulty.toUpperCase()}</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 };

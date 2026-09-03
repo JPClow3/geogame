@@ -70,7 +70,7 @@ export const FastForwardModal: React.FC<FastForwardModalProps> = ({ isOpen, onCl
       mode === 'until_event'
     );
 
-    const currentPlayer = state.countries[state.playerCountryId] || player;
+    const currentPlayer = result.finalPlayer || player;
     setSummaryResult({
       turnsAdvanced: result.turnsAdvanced,
       stoppedEarly: result.stoppedEarly,

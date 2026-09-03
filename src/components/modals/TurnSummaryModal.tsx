@@ -1,10 +1,17 @@
 import React from 'react';
 import { useGame } from '../../context/GameContext';
-import { 
+import {
   ArrowRight,
   TrendingUp,
   DollarSign,
-  Shield
+  Shield,
+  Users,
+  Flame,
+  Swords,
+  Anchor,
+  Package,
+  Factory,
+  Handshake,
 } from 'lucide-react';
 import { getMonthName } from '../../utils/formatters';
 import { Flag } from '../common/Flag';
@@ -16,6 +23,27 @@ export const TurnSummaryModal: React.FC = () => {
   const player = state.countries[state.playerCountryId];
 
   if (!debrief || !player) return null;
+
+  const eventSection = (
+    title: string,
+    items: string[] | undefined,
+    accent: string
+  ) => {
+    if (!items || items.length === 0) return null;
+    return (
+      <div className="bg-[#0d1117] p-3.5 rounded-xl border border-[#30363d] space-y-1.5">
+        <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+          {title}
+        </div>
+        {items.map((evt, i) => (
+          <div key={i} className="text-slate-300 text-[11px] flex items-start gap-2">
+            <span className={`${accent} font-bold`}>•</span>
+            <span>{evt}</span>
+          </div>
+        ))}
+      </div>
+    );
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in">
@@ -86,20 +114,90 @@ export const TurnSummaryModal: React.FC = () => {
                 {debrief.stabilityChange >= 0 ? `+${debrief.stabilityChange}` : debrief.stabilityChange} pts
               </div>
             </div>
+
+            <div className="bg-[#0d1117] p-3 rounded-xl border border-[#30363d]">
+              <div className="text-[10px] text-slate-400 uppercase font-semibold flex items-center gap-1">
+                <Flame className="w-3 h-3 text-amber-400" /> Variação da Inflação
+              </div>
+              <div className={`text-sm font-mono font-bold mt-1 ${debrief.inflationChange <= 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                {debrief.inflationChange >= 0 ? `+${debrief.inflationChange}` : debrief.inflationChange} p.p.
+              </div>
+            </div>
+
+            <div className="bg-[#0d1117] p-3 rounded-xl border border-[#30363d]">
+              <div className="text-[10px] text-slate-400 uppercase font-semibold flex items-center gap-1">
+                <Users className="w-3 h-3 text-indigo-400" /> Variação de Aprovação
+              </div>
+              <div className={`text-sm font-mono font-bold mt-1 ${debrief.approvalChange >= 0 ? 'text-indigo-300' : 'text-rose-400'}`}>
+                {debrief.approvalChange >= 0 ? `+${debrief.approvalChange}` : debrief.approvalChange} pts
+              </div>
+            </div>
           </div>
 
           {/* 3. Acontecimentos do Mês */}
-          {debrief.keyEvents.length > 0 && (
+          {eventSection('Acontecimentos Relevantes do Período', debrief.keyEvents, 'text-blue-400')}
+
+          {/* 4. Frente diplomática */}
+          {eventSection('Movimentações Diplomáticas', debrief.diplomaticUpdates, 'text-cyan-400')}
+
+          {/* 5. Entregas de contratos militares */}
+          {debrief.procurementDeliveries && debrief.procurementDeliveries.length > 0 && (
             <div className="bg-[#0d1117] p-3.5 rounded-xl border border-[#30363d] space-y-1.5">
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                Acontecimentos Relevantes do Período
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                <Factory className="w-3.5 h-3.5 text-emerald-400" /> Entregas do Complexo Industrial-Militar
               </div>
-              {debrief.keyEvents.map((evt, i) => (
+              {debrief.procurementDeliveries.map((delivery, i) => (
                 <div key={i} className="text-slate-300 text-[11px] flex items-start gap-2">
-                  <span className="text-blue-400 font-bold">•</span>
-                  <span>{evt}</span>
+                  <span className="text-emerald-400 font-bold">•</span>
+                  <span>{delivery}</span>
                 </div>
               ))}
+            </div>
+          )}
+
+          {/* 6. Commodities e estreitos */}
+          {eventSection('Alertas de Commodities', debrief.commodityAlerts, 'text-amber-400')}
+          {eventSection('Estreitos Marítimos', debrief.chokepointEvents, 'text-purple-300')}
+          {eventSection('Alertas Nucleares', debrief.nuclearAlerts, 'text-rose-400')}
+
+          {/* 7. Batalhas do mês */}
+          {debrief.recentBattles && debrief.recentBattles.length > 0 && (
+            <div className="bg-[#0d1117] p-3.5 rounded-xl border border-rose-500/30 space-y-2">
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                <Swords className="w-3.5 h-3.5 text-rose-400" /> Combates Registrados no Front ({debrief.recentBattles.length})
+              </div>
+              {debrief.recentBattles.map(battle => (
+                <div key={battle.id} className="rounded-lg border border-[#30363d] bg-[#161b22] p-2.5 space-y-1">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-white">
+                    {battle.attackerWon ? (
+                      <Swords className="w-3 h-3 text-rose-400 shrink-0" />
+                    ) : (
+                      <Shield className="w-3 h-3 text-blue-400 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {battle.attackerId} ⚔ {battle.defenderId} — {battle.attackerWon ? 'atacante prevaleceu' : 'defesa resistiu'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">{battle.report}</p>
+                  <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] font-mono text-slate-400">
+                    <span className="flex items-center gap-1"><Handshake className="w-3 h-3" /> Território: {battle.territoryShiftPercent > 0 ? '+' : ''}{battle.territoryShiftPercent}%</span>
+                    <span className="flex items-center gap-1"><Users className="w-3 h-3" /> Baixas atk: {battle.attackerLosses.personnel.toLocaleString('pt-BR')}</span>
+                    <span className="flex items-center gap-1"><Users className="w-3 h-3" /> Baixas def: {battle.defenderLosses.personnel.toLocaleString('pt-BR')}</span>
+                    {battle.theaterOutcomes && (
+                      <span className="flex items-center gap-1"><Anchor className="w-3 h-3" /> Ar: {battle.theaterOutcomes.airSuperiority} • Mar: {battle.theaterOutcomes.navalSuperiority}</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {debrief.keyEvents.length === 0 &&
+            (!debrief.diplomaticUpdates || debrief.diplomaticUpdates.length === 0) &&
+            (!debrief.recentBattles || debrief.recentBattles.length === 0) && (
+            <div className="bg-[#0d1117] p-3.5 rounded-xl border border-[#30363d] flex items-center gap-2 text-slate-400 text-[11px]">
+              <Package className="w-3.5 h-3.5 shrink-0" />
+              <span>Mês sem sobressaltos: nenhuma crise, batalha ou ruptura diplomática registrada.</span>
             </div>
           )}
         </div>
