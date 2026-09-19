@@ -13,6 +13,7 @@
     "cf:preview": "wrangler pages dev dist"
   },
   "dependencies": {
+    "@sentry/browser": "^10.75.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/canvas-confetti": "^1.9.0",
     "@types/d3-geo": "^3.1.1",
